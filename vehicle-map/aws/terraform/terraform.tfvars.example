@@ -1,0 +1,2 @@
+# 콘솔 Lambda orbit-rds-telemetry-collector > 구성 > 환경 변수 > DB_PASSWORD
+telemetry_db_password = "CHANGE_ME_TELEMETRY_RO_PASSWORD"

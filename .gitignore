@@ -1,0 +1,10 @@
+# Terraform
+**/.terraform/
+**/.build/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
+
+__pycache__/

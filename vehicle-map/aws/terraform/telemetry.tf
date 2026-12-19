@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------------------
-# 차량 텔레메트리 파이프라인 (지도 뷰어 orbit-telemetry-map 의 데이터 출처)
+# 차량 텔레메트리 파이프라인 (지도 orbit-route-map-v2.html 의 데이터 출처)
 #
 #   EventBridge(10분) → collector Lambda(VPC 안, RDS 증분 조회) → S3 landing/
 #   → S3 이벤트 → processor Lambda(VPC 밖, 정제·권역 태깅) → Firehose → S3 raw/
@@ -29,6 +29,11 @@ locals {
 # ---------------------------------------------------------------------------
 resource "aws_s3_bucket" "telemetry" {
   bucket = local.telemetry_bucket_name
+
+  # 쌓아 둔 차량 기록이 실수로 지워지지 않게 한다
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_s3_bucket_public_access_block" "telemetry" {
@@ -76,12 +81,13 @@ resource "aws_s3_bucket_notification" "telemetry" {
 
 # ---------------------------------------------------------------------------
 # 네트워크: collector Lambda 전용 보안 그룹
-# RDS(3306)·S3 엔드포인트(443) 인바운드는 rds.tf · network.tf 의 보안 그룹에 함께 선언한다.
+# RDS(3306)·S3 엔드포인트(443) 인바운드는 Orbit 팀 레포의 rds.tf · network.tf 에 있다.
+# 팀 레포가 이 보안 그룹을 이름으로 찾으므로 이름을 바꾸거나 지우기 전에 팀에 알린다.
 # ---------------------------------------------------------------------------
 resource "aws_security_group" "telemetry_lambda" {
   name        = "orbit-telemery-lambda-sg"
   description = "Telemetry VPC Lambda to RDS and S3 VPCE"
-  vpc_id      = aws_vpc.orbit.id
+  vpc_id      = data.aws_vpc.orbit.id
 
   egress {
     from_port   = 0
@@ -201,13 +207,13 @@ resource "aws_lambda_function" "telemetry_collector" {
   source_code_hash = data.archive_file.telemetry_collector.output_base64sha256
 
   vpc_config {
-    subnet_ids         = [aws_subnet.private_2a.id]
+    subnet_ids         = [data.aws_subnet.private_2a.id]
     security_group_ids = [aws_security_group.telemetry_lambda.id]
   }
 
   environment {
     variables = {
-      DB_HOST     = aws_db_instance.orbit.address
+      DB_HOST     = data.aws_db_instance.orbit.address
       DB_NAME     = "vehicle"
       DB_USER     = "telemetry_ro"
       DB_PASSWORD = var.telemetry_db_password

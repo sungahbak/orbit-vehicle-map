@@ -82,7 +82,7 @@ resource "aws_iam_role_policy" "finops_report_read" {
       {
         Effect   = "Allow"
         Action   = ["s3:ListBucket"]
-        Resource = local.vault_bucket_arn
+        Resource = "arn:aws:s3:::${var.vault_snapshot_bucket_name}"
       }
     ]
   })
@@ -115,14 +115,11 @@ resource "aws_lambda_function" "finops_report" {
   filename         = data.archive_file.finops_report.output_path
   source_code_hash = data.archive_file.finops_report.output_base64sha256
 
-  # VAULT_OWNER_DISCORD_ID 와 ALTER_USER_ID 는 코드에서 읽지 않지만 콘솔 값 그대로 옮긴다
   environment {
     variables = {
-      DISCORD_WEBHOOK_URL    = var.finops_discord_webhook_url
-      CREDIT_TOTAL_USD       = "1000"
-      VPN_PRIMARY_TUNNEL_IP  = var.finops_vpn_primary_tunnel_ip
-      VAULT_OWNER_DISCORD_ID = var.finops_vault_owner_discord_id
-      ALTER_USER_ID          = var.finops_alter_user_id
+      DISCORD_WEBHOOK_URL   = var.finops_discord_webhook_url
+      CREDIT_TOTAL_USD      = "1000"
+      VPN_PRIMARY_TUNNEL_IP = var.finops_vpn_primary_tunnel_ip
     }
   }
 
@@ -160,4 +157,9 @@ resource "aws_sqs_queue" "finops_report_failures" {
   name                      = "orbit-finops-report-failures"
   message_retention_seconds = 1209600
   sqs_managed_sse_enabled   = true
+
+  # 실제 큐는 1 MiB 인데 AWS 프로바이더 5.x 는 256 KiB 까지만 받는다. 줄어들지 않도록 무시한다
+  lifecycle {
+    ignore_changes = [max_message_size]
+  }
 }
