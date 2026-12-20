@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="nav-engine.js"></script>
 <script>
   // 루토 키는 파일에 저장하지 않는다. 이 탭의 sessionStorage 에만 두고 탭을 닫으면 사라진다.
   var ROUTO_KEY = '';
@@ -39,8 +40,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 430px;min-height:0}
 .lg i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .lg i.ln{width:22px;height:0;border-radius:0;border-top:3px solid var(--blue);vertical-align:4px}
 aside{background:var(--card);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-nav{display:grid;grid-template-columns:repeat(6,1fr);border-bottom:1px solid var(--line)}
-nav button{padding:0;font-size:13px;border:0;border-bottom:3px solid transparent;border-radius:0;height:48px;color:var(--soft)}
+nav{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--line)}
+nav button{padding:0 2px;font-size:13px;line-height:1.25;border:0;border-bottom:3px solid transparent;border-radius:0;height:48px;color:var(--soft)}
 nav button[aria-selected=true]{color:var(--blue);border-bottom-color:var(--blue)}
 #panel{overflow-y:auto;padding:20px}
 .muted{color:var(--soft);font-size:13px}
@@ -70,6 +71,12 @@ dialog input{width:100%;margin:14px 0 8px}
 .mk.lt{transform:translate(calc(-100% - 12px),-50%)}.mk.rt{transform:translate(14px,-50%)}
 .mk.off{border-color:var(--red);color:var(--red)}
 @media(max-width:900px){body{height:auto}main{grid-template-columns:1fr}.mapwrap{height:60vh}aside{border-left:0}}
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.seg select{flex:1;min-width:0}
+button[aria-pressed=true]{background:var(--blue-bg);border-color:var(--blue);color:var(--blue)}
+button:disabled{opacity:.5;cursor:default}
+.ck{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px}.ck input{width:18px;height:18px;padding:0;accent-color:var(--blue)}
+td i.ln{display:inline-block;width:18px;border-top:4px solid;vertical-align:4px;margin-right:6px}
 input[type=range]{width:100%;height:28px;padding:0;border:0;accent-color:var(--blue)}
 .sl{display:block;margin-top:14px;font-size:14px}.sl span{display:flex;justify-content:space-between}.sl b{font-variant-numeric:tabular-nums}
 </style>
@@ -80,6 +87,7 @@ input[type=range]{width:100%;height:28px;padding:0;border:0;accent-color:var(--b
   <span class="tag mid" id="dataTag">예시 데이터</span>
   <select id="camp" aria-label="캠페인 선택"></select>
   <input type="file" id="file" accept=".csv,text/csv" multiple hidden>
+  <input type="file" id="roadFile" accept=".json,application/json" hidden>
   <input type="file" id="routeFile" accept=".json,.geojson,application/json" hidden>
   <button id="keyBtn">지도 키</button>
   <button id="sqlBtn">Athena 쿼리 복사</button>
@@ -93,7 +101,8 @@ input[type=range]{width:100%;height:28px;padding:0;border:0;accent-color:var(--b
   </div>
   <aside>
     <nav role="tablist">
-      <button role="tab" data-v="route">경로</button>
+      <button role="tab" data-v="nav">길찾기</button>
+      <button role="tab" data-v="route">Edge</button>
       <button role="tab" data-v="area">지역</button>
       <button role="tab" data-v="car">차량</button>
       <button role="tab" data-v="check">기능 확인</button>
@@ -105,7 +114,7 @@ input[type=range]{width:100%;height:28px;padding:0;border:0;accent-color:var(--b
 </main>
 <dialog id="dlg" aria-labelledby="dlgT">
   <h2 id="dlgT">지도 키 넣기</h2>
-  <p class="muted" style="margin-top:6px">둘 중 있는 것만 넣으세요. 루토 키가 있으면 루토 지도를, 없으면 CARTO 지도를 씁니다. 키는 이 탭에만 보관되고 파일에는 저장되지 않습니다. 저장하면 화면을 새로 여니 CSV는 그 뒤에 불러오세요.</p>
+  <p class="muted" style="margin-top:6px">둘 중 있는 것만 넣으세요. 루토 키가 있으면 루토 지도와 루토 경로 비교를 쓰고, 없으면 CARTO 지도를 씁니다. 키는 이 탭에만 보관되고 파일에는 저장되지 않습니다. 저장하면 화면을 새로 여니 CSV는 그 뒤에 불러오세요.</p>
   <label style="display:block;margin-top:16px;font-size:14px;font-weight:600">루토 API 키<input id="keyIn" type="password" autocomplete="off" style="margin:6px 0 0"></label>
   <label style="display:block;margin-top:14px;font-size:14px;font-weight:600">CARTO 키<input id="cartoIn" type="password" autocomplete="off" style="margin:6px 0 0"></label>
   <div class="row"><button id="keyOff">키 지우기</button><button id="keyNo">닫기</button><button class="pri" id="keyOk">저장</button></div>
@@ -285,13 +294,19 @@ function panelRoute() {
   <h3>Edge가 바뀌어야 하는 지점</h3><table><tr><th>지점</th><th>전환</th><th class="r">출발 후</th></tr>${RT.sw.map((w, i) => `<tr><td>${i + 1}번</td><td>${edgeName(w.from)} → ${edgeName(w.to)}</td><td class="r">${Math.round(w.km)}km · ${hm(w.km / SPEED * 60)}</td></tr>`).join('')}</table>
   <h3>실제 배정 기록과 비교</h3>${R.length ? `<p>경로 위에서 받은 업데이트 <b>${R.length}건</b> 중 일치 <b>${n('ok')}</b>, 불일치 <b>${n('bad')}</b>, 판정 보류 <b>${n('hold')}</b></p><table style="margin-top:8px"><tr><th>차량</th><th>예상</th><th>실제</th><th class="r">판정</th></tr>${R.slice(0, 8).map(o => `<tr class="go" tabindex="0" data-k="${esc(o.g.vid + '|' + o.g.cid)}"><td>${esc(o.g.vid)}</td><td>${edgeName(o.want)}</td><td>${esc(edgeName(o.f.asg))}</td><td class="r"><span class="tag ${T[o.st][1]}">${T[o.st][0]}</span></td></tr>`).join('')}</table>` : '<p>경로 위에서 받은 업데이트 기록이 없습니다. 차량을 route 모드로 띄운 뒤 업데이트해야 합니다.</p>'}
   <p class="note">차량 속도 ${carSpeed}km/h, 수집 간격 10분이면 그사이 최대 ${holdKm()}km를 움직입니다. 전환 지점에서 ${holdKm()}km 안의 기록은 판정하지 않습니다. 가까운 Edge가 멈춰 있었다면 불일치가 정상일 수 있습니다.</p>
-  <div class="row" style="justify-content:flex-start"><button id="roadBtn">도로 경로 파일 열기</button>${RT.road ? '<button id="roadOff">직선 경로로</button>' : ''}</div>
-  <p class="muted" style="margin-top:8px">루토 등에서 받은 경로 JSON의 좌표(위도·경도)를 읽어 직선을 실제 도로로 바꿉니다.</p>`;
+  <div class="row" style="justify-content:flex-start"><button id="routoRoad"${ROUTO_KEY ? '' : ' disabled'}>루토로 실제 도로 불러오기</button><button id="roadBtn">도로 경로 파일 열기</button>${RT.road ? '<button id="roadOff">직선 경로로</button>' : ''}</div>
+  <p class="muted" style="margin-top:8px">직선을 실제 도로로 바꿔 Edge 전환 지점을 다시 계산합니다.${ROUTO_KEY ? '' : ' 루토 버튼은 지도 키를 넣으면 켜집니다.'}</p>`;
 }
 function bindRoute() {
   nowBox(); let q = 0; const redraw = () => { nowBox(); if (!q) q = requestAnimationFrame(() => { q = 0; if (view === 'route') drawRoute(); }); };
   $('tIn').oninput = e => { tMin = +e.target.value; redraw(); }; $('lIn').oninput = e => { late = +e.target.value; redraw(); };
   $('roadBtn').onclick = () => $('routeFile').click();
+  $('routoRoad').onclick = async e => {
+    e.target.disabled = true; e.target.textContent = '불러오는 중';
+    try { const r = await routoRoute(STRAIGHT[0], STRAIGHT.at(-1), 'time'); setRoute(r.pts, '루토 최소시간 경로 (실제 도로)'); RT.road = true; tMin = Math.min(tMin, Math.ceil(RT.total / SPEED * 60)); }
+    catch (x) { alert(x.message); }
+    if (view === 'route') render(true);
+  };
   if ($('roadOff')) $('roadOff').onclick = () => { setRoute(STRAIGHT, '직선 경로 (차량 route 모드와 같음)'); render(true); };
 }
 function sample() {
@@ -336,19 +351,24 @@ function sample() {
 /* ---------- 지도: 루토와 대체 지도를 같은 함수로 부른다 ---------- */
 function leafletMap() {
   const m = L.map('map').setView([36.2, 127.9], 7), g = L.layerGroup().addTo(m);
+  m.createPane('explored').style.zIndex = 350; m.getPane('explored').style.pointerEvents = 'none';
+  const under = L.canvas({ pane: 'explored' });
+  m.on('click', e => mapClick({ lat: e.latlng.lat, lng: e.latlng.lng }));
   const base = L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png' + (CARTO_KEY ? '?key=' + encodeURIComponent(CARTO_KEY) : ''), { maxZoom: 18, attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(m);
   base.once('tileerror', () => { m.removeLayer(base); L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution: 'Tiles &copy; Esri' }).addTo(m); });
   return {
     clear: () => g.clearLayers(),
     circle(o) { const c = L.circle([o.lat, o.lng], { radius: o.r, color: o.stroke || '#fff', weight: 1.5, fillColor: o.color, fillOpacity: o.op ?? .75 }).addTo(g); if (o.title) c.bindTooltip(esc(o.title)); if (o.click) c.on('click', o.click); },
     line(a, b, o) { L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: o.color, weight: o.w, opacity: o.op ?? 1, dashArray: o.dash ? '6 8' : null }).addTo(g); },
+    path(ps, o) { L.polyline(ps.map(p => [p.lat, p.lng]), { color: o.color, weight: o.w, opacity: o.op ?? 1, interactive: false, ...(o.under ? { renderer: under, pane: 'explored', smoothFactor: 0 } : {}) }).addTo(g); },
     label(p, text, cls) { L.marker([p.lat, p.lng], { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="mk ${cls || ''}">${esc(text)}</div>` }) }).addTo(g); },
-    fit(ps) { if (ps.length) m.fitBounds(ps.map(p => [p.lat, p.lng]), { padding: [70, 70], maxZoom: 11 }); },
+    fit(ps) { if (ps.length) m.fitBounds(ps.map(p => [p.lat, p.lng]), { padding: [70, 70], maxZoom: view === 'nav' ? 16 : 11 }); },
   };
 }
 function routoMap() {
   const R = routo.maps, m = new R.Map('map', { center: { lat: 36.2, lng: 127.9 }, zoom: 7, minZoom: 7, maxZoom: 19 }); let items = [], areas = [];
   const add = x => { items.push(x); return x; };
+  m.addListener('click', e => { const p = e.latLng || e.latlng; if (p) mapClick({ lat: typeof p.lat === 'function' ? p.lat() : p.lat, lng: typeof p.lng === 'function' ? p.lng() : p.lng }); });
   return {
     clear() { items.forEach(x => x.setMap(null)); items = []; this.noArea(); },
     noArea() { areas.forEach(x => x.setMap(null)); areas = []; },
@@ -359,6 +379,7 @@ function routoMap() {
       // 문서에 점선 옵션이 없어 짧은 선으로 나눠 그린다
       if (o.dash) for (let i = 0; i < 12; i++) seg(P(i / 12), P((i + .55) / 12)); else seg(P(0), P(1));
     },
+    path(ps, o) { add(new R.Polyline({ map: m, path: ps.map(p => ({ lat: p.lat, lng: p.lng })), strokeColor: o.color, strokeWeight: o.w, strokeOpacity: o.op ?? 1 })); },
     label(p, text) { add(new R.Marker({ map: m, position: { lat: p.lat, lng: p.lng }, title: text, label: { text, color: '#17212b', fontSize: '13px', fontWeight: 'bold' } })); },
     fit(ps) { if (!ps.length) return; const b = new R.LatLngBounds(); ps.forEach(p => b.extend(new R.LatLng(p.lat, p.lng))); m.fitBounds(b, [70, 70, 70, 70]); },
     // 루토 구역 검색: 차량이 있는 읍면동 이름과 경계
@@ -374,6 +395,171 @@ function routoMap() {
     },
   };
 }
+
+/* ---------- 길찾기: 직접 만든 엔진(nav-engine.js)과 루토를 비교한다 ---------- */
+const N = window.NavEngine;
+const TRIPS = [
+  ['서울역 → 강남역', { lat: 37.5547, lng: 126.9707 }, { lat: 37.4979, lng: 127.0276 }],
+  ['인하대 → 인천시청', { lat: 37.4500, lng: 126.6535 }, { lat: 37.4563, lng: 126.7052 }],
+  ['여의도 → 잠실', { lat: 37.5216, lng: 126.9243 }, { lat: 37.5133, lng: 127.1001 }],
+];
+const MINE = '#1769e0', ROUTO = '#8a2fc4', SEEN = { dij: '#e08a1e', ast: '#0e9aa7' };
+const nav = { trip: 0, a: TRIPS[0][1], b: TRIPS[0][2], by: 'time', rules: true, pick: '', g: null, box: null, raw: null, r: null, routo: null, show: 'ast', part: 100, busy: '', err: '', rerr: '', exp: null };
+const span = (a, b) => kmTo(a, b);
+const inside = (p, b) => b && p.lat > b.s && p.lat < b.n && p.lng > b.w && p.lng < b.e;
+function navBox(a, b) {
+  const pad = Math.max(.012, Math.max(Math.abs(a.lat - b.lat), Math.abs(a.lng - b.lng)) * .3);
+  return { s: Math.min(a.lat, b.lat) - pad, n: Math.max(a.lat, b.lat) + pad, w: Math.min(a.lng, b.lng) - pad * 1.2, e: Math.max(a.lng, b.lng) + pad * 1.2 };
+}
+async function getRoads(box, small) {
+  const q = N.overpassQuery(Object.fromEntries(Object.entries(box).map(([k, v]) => [k, +v.toFixed(5)])), small); let last = '';
+  // 공개 서버라 잠깐씩 응답하지 않는다. 세 번까지 시도한다
+  const main = 'https://overpass-api.de/api/interpreter', list = [main, 'https://overpass.kumi.systems/api/interpreter', main];
+  for (let i = 0; i < list.length; i++) {
+    if (i) await new Promise(r => setTimeout(r, 3000));
+    const u = list[i];
+    try {
+      const res = await fetch(u, { method: 'POST', body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(70000) });
+      if (!res.ok) { last = 'HTTP ' + res.status; continue; }
+      const j = await res.json(); if (j.elements?.length) return j; last = j.remark || '도로가 없는 지역';
+    } catch (e) { last = e.name === 'TimeoutError' ? '시간 초과' : e instanceof SyntaxError ? '서버 오류' : '연결 실패'; }
+  }
+  throw new Error('도로망을 받지 못했습니다 (' + last + '). 잠시 뒤 다시 누르거나, 저장해 둔 도로망 파일을 여세요.');
+}
+async function routoRoute(a, b, by) {
+  let res;
+  try { res = await fetch('https://api.routo.com/v1/directions/basic?key=' + encodeURIComponent(ROUTO_KEY), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(N.routoBody(a, b, by)), signal: AbortSignal.timeout(20000) }); }
+  catch { throw new Error('루토에 연결하지 못했습니다. 네트워크와 키의 허용 주소를 확인하세요.'); }
+  if (!res.ok) throw new Error(res.status === 401 ? '루토 키 인증에 실패했습니다 (401).' : '루토 경로 탐색 실패 (HTTP ' + res.status + ').');
+  const r = N.readRouto(await res.json()); if (!r) throw new Error('루토 응답에서 경로를 읽지 못했습니다.');
+  return r;
+}
+// 웹에 올렸을 때는 같은 폴더에 둔 orbit-roads.json 을 먼저 쓴다 (file:// 로 열면 브라우저가 막는다)
+let savedRoads = null;
+async function saved(a, b) {
+  if (!location.protocol.startsWith('http')) return null;
+  savedRoads ??= fetch('orbit-roads.json').then(r => r.ok ? r.json() : null).catch(() => null);
+  const j = await savedRoads; return j && j.orbitRoads && inside(a, j.box) && inside(b, j.box) ? j : null;
+}
+function useRoads(j, box) {
+  const g = N.buildGraph(j); if (g.main.length < 2) throw new Error('이어진 도로를 찾지 못했습니다.');
+  nav.g = g; nav.raw = { orbitRoads: 1, box, elements: j.elements }; nav.box = box; nav.exp = null;
+}
+function timed(opt) {
+  const t = performance.now(), r = N.search(nav.g, nav.r.s.node, nav.r.t.node, opt); return r && { ...r, ms: performance.now() - t };
+}
+function solve() {
+  if (!nav.g || !inside(nav.a, nav.box) || !inside(nav.b, nav.box)) { nav.r = null; return; }
+  const s = N.nearestNode(nav.g, nav.a), t = N.nearestNode(nav.g, nav.b);
+  nav.r = { s, t }; const o = { by: nav.by, rules: nav.rules };
+  nav.r.dij = timed(o); nav.r.ast = timed({ ...o, astar: true });
+  if (!nav.r.dij || !nav.r.ast || !nav.r.ast.path.length) { nav.r = null; nav.err = s.node === t.node ? '출발과 도착이 같은 교차로에 붙었습니다. 더 떨어진 곳을 고르세요.' : '받은 도로망 안에서 이어지는 길이 없습니다.'; return; }
+  nav.r.pts = N.points(nav.g, nav.r.ast.path); nav.part = 100;
+}
+let navSeq = 0;
+async function findRoute() {
+  const id = ++navSeq; nav.err = nav.rerr = ''; nav.r = nav.routo = null;
+  const km = span(nav.a, nav.b);
+  if (km > 25) { nav.err = `직선거리가 ${Math.round(km)}km입니다. 브라우저에서 도로망을 바로 받는 방식이라 25km까지만 찾습니다.`; render(); return; }
+  try {
+    if (!inside(nav.a, nav.box) || !inside(nav.b, nav.box)) {
+      nav.busy = '도로망을 받는 중입니다. 1분 넘게 걸릴 수 있습니다'; render();
+      const have = await saved(nav.a, nav.b), box = have ? have.box : navBox(nav.a, nav.b), j = have || await getRoads(box, km < 4); if (id !== navSeq) return;
+      nav.busy = '그래프를 만드는 중'; useRoads(j, box);
+    }
+    solve();
+  } catch (e) { if (id !== navSeq) return; nav.err = e.message; }
+  nav.busy = ''; if (view === 'nav') render(true);
+  if (ROUTO_KEY && nav.r) {
+    try { const r = await routoRoute(nav.a, nav.b, nav.by); if (id !== navSeq) return; nav.routo = r; }
+    catch (e) { if (id !== navSeq) return; nav.rerr = e.message; }
+    if (view === 'nav') render(true);
+  }
+}
+function mapClick(p) {
+  if (view !== 'nav' || !nav.pick || nav.busy) return;
+  nav[nav.pick] = p; nav.trip = -1; nav.pick = nav.pick === 'a' ? 'b' : ''; nav.r = nav.routo = null; nav.err = nav.rerr = ''; navSeq++; render();
+}
+// 무작위 출발·도착 쌍으로 두 방법을 견준다. 한 번의 결과는 우연일 수 있어서다
+async function experiment() {
+  const pairs = N.randomPairs(nav.g, 100, 20261220), rows = [], o = { by: nav.by, rules: nav.rules }, g = nav.g, id = navSeq;
+  for (let i = 0; i < pairs.length; i++) {
+    const [s, t] = pairs[i], run = x => { const t0 = performance.now(), r = N.search(g, s, t, x); return r && { ...r, ms: performance.now() - t0 }; };
+    // 먼저 돈 쪽이 불리하지 않도록 순서를 번갈아 바꾼다
+    let d, a; if (i % 2) { a = run({ ...o, astar: true }); d = run(o); } else { d = run(o); a = run({ ...o, astar: true }); }
+    if (d && a) { const free = N.search(g, s, t, { by: nav.by, astar: true }); rows.push({ i: i + 1, from: g.nodes[s].id, to: g.nodes[t].id, km: d.len / 1000, min: d.sec / 60, dn: d.order.length, an: a.order.length, dms: d.ms, ams: a.ms, same: Math.abs(d.cost - a.cost) < 1e-6 * Math.max(1, d.cost), bad: N.violations(g, free.path) }); }
+    if (i % 5 === 4) { $('expBtn').textContent = `실험 중 ${i + 1}/100`; await new Promise(r => setTimeout(r)); if (view !== 'nav' || id !== navSeq) return; }
+  }
+  nav.exp = { rows, by: nav.by, rules: nav.rules, fail: pairs.length - rows.length }; render();
+}
+const med = l => { const x = [...l].sort((a, b) => a - b), n = x.length; return n ? (x[(n - 1) >> 1] + x[n >> 1]) / 2 : NaN; };
+function save(name, text, type) { const u = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a'); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+const speedColor = v => v < 20 ? '#c8372d' : v < 40 ? '#e0a21e' : '#2f9e62';
+function drawNav() {
+  M.clear(); const r = nav.r, c = nav.routo;
+  if (r) {
+    const x = r[nav.show], n = Math.round(x.order.length * nav.part / 100);
+    if (n) M.path(N.exploredLine(nav.g, x, n), { color: SEEN[nav.show], w: 2.5, op: .6, under: true });
+  }
+  if (c) { M.path(c.pts, { color: ROUTO, w: 11, op: .9 }); c.links.forEach(l => M.path(l.pts, { color: speedColor(l.speed), w: 5 })); }
+  if (r && nav.part === 100) M.path(r.pts, { color: MINE, w: c ? 4 : 6 });
+  M.label(nav.a, '출발', 'car rt'); M.label(nav.b, '도착', 'car rt');
+  $('legend').innerHTML = r ? `<div class="lg" style="margin:0"><span><i class="ln" style="border-color:${MINE}"></i>내 엔진</span><span><i class="ln" style="border-color:${SEEN[nav.show]}"></i>${nav.show === 'ast' ? 'A*' : '다익스트라'}가 살펴본 도로</span>${c ? `<span><i class="ln" style="border-color:${ROUTO}"></i>루토</span>` : ''}</div>${c ? '<div class="lg"><span><i style="background:#c8372d"></i>20km/h 미만</span><span><i style="background:#e0a21e"></i>20~40</span><span><i style="background:#2f9e62"></i>40 이상</span></div>' : ''}<div class="muted" style="margin-top:4px">도로 데이터 &copy; OpenStreetMap 기여자</div>` : '<b>출발과 도착을 고르고 길찾기를 누르세요</b><div class="muted" style="margin-top:4px">도로 데이터 &copy; OpenStreetMap 기여자</div>';
+}
+function fitNav() { M.fit([nav.a, nav.b, ...(nav.r?.pts || []), ...(nav.routo?.pts || [])]); }
+const mins = s => { const m = Math.round(s / 60); return m >= 60 ? Math.floor(m / 60) + '시간 ' + m % 60 + '분' : m + '분'; }, km1 = m => (m / 1000).toFixed(1) + 'km';
+function panelNav() {
+  if (!N) return '<h2>길찾기 엔진을 불러오지 못했습니다</h2><p class="muted">nav-engine.js 를 이 HTML과 같은 폴더에 두고 다시 여세요.</p>';
+  const r = nav.r, c = nav.routo, off = nav.busy ? ' disabled' : '';
+  const head = nav.busy ? nav.busy : r ? `내 엔진은 ${mins(r.ast.sec)}, ${km1(r.ast.len)} 경로를 찾았습니다` : '도로망에서 최적 경로를 직접 찾습니다';
+  const cut = r ? 1 - r.ast.order.length / r.dij.order.length : 0;
+  return `<h2 role="status">${head}</h2>
+  <div class="seg"><select id="trip" aria-label="출발과 도착"${off}>${nav.trip < 0 ? '<option value="-1" selected>지도에서 고른 위치</option>' : ''}${TRIPS.map((t, i) => `<option value="${i}"${i === nav.trip ? ' selected' : ''}>${t[0]}</option>`).join('')}</select></div>
+  <div class="seg"><button id="pa" aria-pressed="${nav.pick === 'a'}"${off}>출발 찍기</button><button id="pb" aria-pressed="${nav.pick === 'b'}"${off}>도착 찍기</button><button class="pri" id="go" style="margin-left:auto"${off}>길찾기</button></div>
+  ${nav.pick ? `<p class="muted" style="margin-top:8px">지도에서 ${nav.pick === 'a' ? '출발' : '도착'} 위치를 누르세요.</p>` : ''}
+  <div class="seg"><button id="bt" aria-pressed="${nav.by === 'time'}"${off}>빠른 길</button><button id="bd" aria-pressed="${nav.by === 'dist'}"${off}>짧은 길</button></div>
+  <label class="ck"><input type="checkbox" id="rules"${nav.rules ? ' checked' : ''}${off}>회전 제한${nav.by === 'time' ? '과 회전 지연' : ''} 반영</label>
+  ${nav.err ? `<p style="margin-top:14px;color:var(--red)">${esc(nav.err)}</p>` : ''}
+  ${r ? `<h3>결과 비교</h3><table><tr><th>방법</th><th class="r">시간</th><th class="r">거리</th><th class="r">살펴본 도로</th></tr>
+    ${[['dij', '다익스트라'], ['ast', 'A*']].map(([k, n]) => `<tr><td>${n}</td><td class="r">${mins(r[k].sec)}</td><td class="r">${km1(r[k].len)}</td><td class="r">${r[k].order.length.toLocaleString()}개</td></tr>`).join('')}
+    ${c ? `<tr><td><i class="ln" style="color:${ROUTO}"></i>루토</td><td class="r">${mins(c.sec)}</td><td class="r">${km1(c.len)}</td><td class="r muted">비공개</td></tr>` : ''}</table>
+    <p style="margin-top:10px">${cut > 0 ? `A*는 같은 답을 찾으면서 도로를 <b>${Math.round(cut * 100)}%</b> 덜 살펴봤습니다.` : '이 구간에서는 A*가 살펴본 도로를 줄이지 못했습니다.'}</p>
+    ${c ? `<p style="margin-top:6px">내 경로의 <b>${Math.round(N.overlap(r.pts, c.pts, 30) * 100)}%</b>가 루토 경로와 겹칩니다 (30m 이내).${nav.by === 'time' ? ` 예상 시간은 루토가 ${mins(Math.abs(c.sec - r.ast.sec))} ${c.sec >= r.ast.sec ? '깁니다' : '짧습니다'}.` : ''}</p>` : nav.rerr ? `<p style="margin-top:6px;color:var(--red)">${esc(nav.rerr)}</p>` : `<p class="muted" style="margin-top:6px">${ROUTO_KEY ? '루토 경로를 불러오는 중입니다.' : '위쪽 지도 키에 루토 키를 넣으면 루토 경로와 비교합니다.'}</p>`}
+    <h3>탐색 과정</h3><div class="seg" style="margin-top:0"><button id="sd" aria-pressed="${nav.show === 'dij'}">다익스트라</button><button id="sa" aria-pressed="${nav.show === 'ast'}">A*</button><button id="play" style="margin-left:auto">재생</button></div>
+    <label class="sl"><span>진행 <b id="pOut">${nav.part}%</b></span><input type="range" id="part" min="0" max="100" value="${nav.part}"></label>` : ''}
+  ${nav.g ? `<h3>100회 실험</h3><p>무작위 출발·도착 100쌍으로 두 방법을 비교합니다.</p>${nav.exp ? expTable() : ''}
+    <div class="seg"><button id="expBtn"${off}>${nav.exp ? '다시 실험' : '실험 시작'}</button>${nav.exp ? '<button id="expCsv">CSV 저장</button>' : ''}</div>` : ''}
+  <h3>도로망</h3>${nav.g ? `<div class="kv"><span>교차로</span><b>${nav.g.nodes.length.toLocaleString()}개</b></div><div class="kv"><span>도로 구간 (방향별)</span><b>${nav.g.edges.length.toLocaleString()}개</b></div><div class="kv"><span>읽은 회전 제한</span><b>${nav.g.rules.toLocaleString()}개</b></div>` : '<p class="muted">길찾기를 누르면 OpenStreetMap에서 받습니다.</p>'}
+  <div class="seg">${nav.g ? '<button id="roadSave">도로망 저장</button>' : ''}<button id="roadOpen"${off}>도로망 파일 열기</button></div>
+  <p class="note">내 엔진의 시간은 제한속도로 계산한 값이라 교통 정체와 신호 대기가 없습니다. 회전 지연은 좌회전 ${N.TURN.left}초, 우회전 ${N.TURN.right}초, 유턴 ${N.TURN.uturn}초로 가정했습니다. 4km 이상 떨어진 구간은 이면도로를 뺍니다.</p>`;
+}
+function expTable() {
+  const { rows: x, by, rules, fail } = nav.exp, m = k => med(x.map(r => r[k])), bad = x.filter(r => r.bad).length;
+  return `<table style="margin-top:8px"><tr><th>중앙값</th><th class="r">다익스트라</th><th class="r">A*</th></tr><tr><td>살펴본 도로</td><td class="r">${Math.round(m('dn')).toLocaleString()}개</td><td class="r">${Math.round(m('an')).toLocaleString()}개</td></tr><tr><td>계산 시간</td><td class="r">${m('dms').toFixed(1)}ms</td><td class="r">${m('ams').toFixed(1)}ms</td></tr></table>
+  <p style="margin-top:8px">${x.length}쌍 가운데 <b>${x.filter(r => r.same).length}쌍</b>에서 두 방법의 최적 비용이 같았습니다.${bad ? ` 회전 제한을 무시하면 <b>${bad}쌍</b>의 경로가 금지된 회전을 합니다.` : ''}</p><p class="muted" style="margin-top:4px">${by === 'time' ? '빠른 길' : '짧은 길'} · 회전 규칙 ${rules ? '반영' : '미반영'}${fail ? ` · 길이 없던 ${fail}쌍 제외` : ''}</p>`;
+}
+let playing = 0;
+function bindNav() {
+  if (!N) return;
+  const on = (id, f) => { if ($(id)) $(id).onclick = f; };
+  const again = () => { nav.err = ''; const id = ++navSeq; nav.routo = null; nav.rerr = ''; if (nav.r || nav.g) solve(); render(); if (ROUTO_KEY && nav.r) routoRoute(nav.a, nav.b, nav.by).then(r => { if (id === navSeq) nav.routo = r; }, e => { if (id === navSeq) nav.rerr = e.message; }).then(() => { if (id === navSeq && view === 'nav') render(); }); };
+  $('trip').onchange = e => { const i = +e.target.value; if (i < 0) return; nav.trip = i; [, nav.a, nav.b] = TRIPS[i]; nav.pick = ''; nav.r = nav.routo = null; nav.err = nav.rerr = ''; navSeq++; render(true); };
+  on('pa', () => { nav.pick = nav.pick === 'a' ? '' : 'a'; render(); }); on('pb', () => { nav.pick = nav.pick === 'b' ? '' : 'b'; render(); });
+  on('go', findRoute); on('bt', () => { nav.by = 'time'; again(); }); on('bd', () => { nav.by = 'dist'; again(); });
+  $('rules').onchange = e => { nav.rules = e.target.checked; again(); };
+  on('sd', () => { nav.show = 'dij'; render(); }); on('sa', () => { nav.show = 'ast'; render(); });
+  const set = v => { nav.part = v; $('part').value = v; $('pOut').textContent = v + '%'; drawNav(); };
+  if ($('part')) $('part').oninput = e => { playing++; set(+e.target.value); };
+  on('play', () => { const id = ++playing, t0 = performance.now(), step = t => { if (id !== playing || view !== 'nav' || !nav.r || !$('part')) return; const v = Math.min(100, Math.round((t - t0) / 35)); if (v !== nav.part) set(Math.max(0, v)); if (v < 100) requestAnimationFrame(step); }; requestAnimationFrame(step); });
+  on('expBtn', () => { $('expBtn').disabled = true; experiment(); });
+  on('expCsv', () => save('orbit-nav-experiment.csv', '\uFEFF번호,출발 OSM 노드,도착 OSM 노드,거리 km,시간 분,다익스트라 살펴본 도로,A* 살펴본 도로,다익스트라 ms,A* ms,최적 비용 일치,규칙 무시 때 위반 횟수\n' + nav.exp.rows.map(r => [r.i, r.from, r.to, r.km.toFixed(3), r.min.toFixed(2), r.dn, r.an, r.dms.toFixed(2), r.ams.toFixed(2), r.same ? 'Y' : 'N', r.bad].join(',')).join('\n'), 'text/csv'));
+  on('roadSave', () => save('orbit-roads.json', JSON.stringify(nav.raw), 'application/json')); on('roadOpen', () => $('roadFile').click());
+}
+$('roadFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; navSeq++; nav.err = nav.rerr = ''; nav.r = nav.routo = null;
+  try { const j = JSON.parse(await f.text()); if (!j.orbitRoads || !j.box) throw 0; useRoads(j, j.box); if (inside(nav.a, nav.box) && inside(nav.b, nav.box)) findRoute(); else { nav.err = '도로망을 열었습니다. 이 도로망 안에서 출발과 도착을 고르세요.'; render(); } }
+  catch { nav.err = '이 화면에서 저장한 도로망 파일이 아닙니다.'; render(); }
+};
 
 /* ---------- 화면 ---------- */
 let all = [], CH = [], G = [], view = 'area', car = null, M, isRouto = false, demo = true, seq = 0;
@@ -504,10 +690,10 @@ function panelLoop() {
 function render(fit) {
   const id = ++seq;
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === view));
-  $('panel').innerHTML = view === 'route' ? panelRoute() : view === 'area' ? panelArea() : view === 'car' ? panelCar() : view === 'check' ? panelCheck() : view === 'load' ? panelLoad() : panelLoop();
-  $('dataTag').hidden = view !== 'load' && !demo; $('dataTag').textContent = view === 'load' ? '1218-2 시험 기록' : '예시 데이터'; $('dataTag').className = 'tag ' + (view === 'load' ? 'ok' : 'mid');
+  $('panel').innerHTML = view === 'nav' ? panelNav() : view === 'route' ? panelRoute() : view === 'area' ? panelArea() : view === 'car' ? panelCar() : view === 'check' ? panelCheck() : view === 'load' ? panelLoad() : panelLoop();
+  $('dataTag').hidden = view === 'nav' || (view !== 'load' && !demo); $('camp').hidden = $('sqlBtn').hidden = $('csvBtn').hidden = view === 'nav'; $('dataTag').textContent = view === 'load' ? '1218-2 시험 기록' : '예시 데이터'; $('dataTag').className = 'tag ' + (view === 'load' ? 'ok' : 'mid');
   $('panel').scrollTop = 0;
-  if (view === 'route') { drawRoute(); bindRoute(); } else if (view === 'car') drawCar(); else if (view === 'load') drawLoad(); else drawArea();
+  if (view === 'nav') { drawNav(); bindNav(); } else if (view === 'route') { drawRoute(); bindRoute(); } else if (view === 'car') drawCar(); else if (view === 'load') drawLoad(); else drawArea();
   $('panel').querySelectorAll('.go').forEach(r => { const go = () => openCar(G.find(g => g.vid + '|' + g.cid === r.dataset.k)); r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter') go(); }; });
   if (view === 'car' && car) {
     const t = car.tries.find(x => x.moved) || car.last;
@@ -515,7 +701,7 @@ function render(fit) {
       M.fit([t, ...track(car.vid, t.fin), edge(t.got), edge(t.asg), ...history(car.vid).map(h => h.first).filter(f => !isNaN(f.lat))].filter(Boolean));
       if (isRouto) M.district(t, () => id === seq).then(n => { if (n && id === seq) $('dist').textContent = n; }).catch(() => { if (id === seq) $('dist').textContent = t.zone + ' (루토 구역 조회 실패)'; });
     }
-  } else if (view === 'route' || view === 'load') { M.fit([...EDGES, ...RT.s]); } else if (fit) M.fit([...EDGES, ...located().map(g => g.first)]);
+  } else if (view === 'nav') { if (fit) fitNav(); } else if (view === 'route' || view === 'load') { M.fit([...EDGES, ...RT.s]); } else if (fit) M.fit([...EDGES, ...located().map(g => g.first)]);
 }
 function openCar(g) { car = g; view = 'car'; render(); }
 function choose() { const c = $('camp').value; G = groups(all.filter(a => !c || a.cid === c)); const hv = handoffs().filter(h => !c || h.g.cid === c), H = hv.find(h => h.ok) || hv[0]; car = (H && G.find(g => g.vid === H.vid && g.cid === H.g.cid)) || [...G].sort((a, b) => b.moved - a.moved || b.tries.length - a.tries.length)[0] || null; render(true); }
@@ -526,9 +712,9 @@ function load(rows, isDemo) {
   carSpeed = all.some(a => a.vid.startsWith('1218-2-FiveModels1')) ? 300 : 90;
   const cs = [...new Set(all.map(a => a.cid))];
   $('camp').innerHTML = '<option value="">전체 캠페인</option>' + cs.map(c => `<option value="${esc(c)}">캠페인 ${esc(c)}</option>`).join('');
-  view = 'route'; choose();
+  view = isDemo ? 'nav' : 'route'; choose();
 }
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => { const was = view; view = b.dataset.v; render(was === 'car' || was === 'load'); });
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { const was = view; view = b.dataset.v; render(was === 'car' || was === 'load' || was === 'nav' || view === 'nav'); });
 $('camp').onchange = choose;
 $('csvBtn').onclick = () => $('file').click();
 async function read(files) { const r = []; for (const f of files) for (const x of parseCSV(await f.text())) r.push(x); load(r, false); }
