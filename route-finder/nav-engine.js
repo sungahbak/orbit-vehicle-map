@@ -1,5 +1,5 @@
 // 길찾기 엔진. OpenStreetMap 도로로 그래프를 만들고 다익스트라와 A* 로 경로를 찾는다.
-// 화면 코드와 섞이지 않아 Node 로도 시험할 수 있다: node --test vehicle-map/nav-engine.test.mjs
+// 화면 코드와 섞이지 않아 Node 로도 시험할 수 있다: node --test route-finder/nav-engine.test.mjs
 (function (root) {
   'use strict';
 

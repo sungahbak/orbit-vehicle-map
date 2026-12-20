@@ -1,4 +1,4 @@
-// 실행: node --test vehicle-map/nav-engine.test.mjs
+// 실행: node --test route-finder/nav-engine.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './nav-engine.js';
