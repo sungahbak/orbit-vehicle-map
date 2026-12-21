@@ -39,8 +39,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 430px;min-height:0}
 .lg i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .lg i.ln{width:22px;height:0;border-radius:0;border-top:3px solid var(--blue);vertical-align:4px}
 aside{background:var(--card);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-nav{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--line)}
-nav button{padding:0;font-size:13px;border:0;border-bottom:3px solid transparent;border-radius:0;height:48px;color:var(--soft)}
+nav{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
+nav button{padding:0;font-size:13px;border:0;border-bottom:3px solid transparent;border-radius:0;height:40px;color:var(--soft)}
 nav button[aria-selected=true]{color:var(--blue);border-bottom-color:var(--blue)}
 #panel{overflow-y:auto;padding:20px}
 .muted{color:var(--soft);font-size:13px}
@@ -50,7 +50,15 @@ nav button[aria-selected=true]{color:var(--blue);border-bottom-color:var(--blue)
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{font-size:12px;color:var(--soft);font-weight:600;text-align:left}
 th,td{padding:8px 4px;border-bottom:1px solid var(--line)}
-.r{text-align:right;font-variant-numeric:tabular-nums}
+.r{text-align:right;font-variant-numeric:tabular-nums}#perf{position:absolute;z-index:6;right:12px;top:12px;width:min(640px,calc(100% - 24px));background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(15,25,35,.2);overflow:hidden}
+.ph{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}.ph b{margin-right:auto;overflow-wrap:anywhere}.ph button{height:32px;padding:0 10px;font-size:13px}
+.pb{display:grid;grid-template-columns:172px minmax(0,1fr)}.pl{border-right:1px solid var(--line);padding:6px;display:grid;gap:2px;align-content:start}
+.pl button{display:grid;grid-template-columns:54px 1fr;gap:9px;align-items:center;text-align:left;height:auto;padding:6px;border-color:transparent;border-radius:6px;font-size:13px;line-height:1.35}.pl button[aria-pressed=true]{background:var(--bg);border-color:var(--ink)}
+.pl svg{width:54px;height:38px;border:1px solid #9aa5af;background:#fff}.pl small{display:block;color:var(--soft);font-weight:400;font-size:12px}
+.pm{padding:12px 14px}.pt{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.pt b{font-size:20px}.pm svg{display:block;width:100%;height:110px;border:1px solid #9aa5af}.px{display:flex;justify-content:space-between;font-size:12px;color:var(--soft)}
+.pd{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;margin-top:10px;font-size:13px}.pd>div:first-child b{display:block;font-size:22px;line-height:1.25;font-variant-numeric:tabular-nums}.pd dl{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:1px 10px;margin:0;align-content:start}.pd dt{color:var(--soft)}.pd dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:900px){.pd dl{grid-template-columns:auto 1fr}#perf{position:fixed;inset:auto 8px 8px 8px!important;width:auto;max-height:80vh;overflow-y:auto}.pb{grid-template-columns:1fr}.pl{grid-template-columns:1fr 1fr;border-right:0;border-bottom:1px solid var(--line)}}
+.tl{position:relative;padding:4px 0}.tl div{position:relative;height:20px;margin-bottom:4px;background:var(--bg);border-radius:4px}.tl div i{position:absolute;top:0;bottom:0;border-radius:4px;opacity:.75}.tl div span{position:absolute;left:6px;font-size:12px;font-weight:600;line-height:20px;z-index:1}.tl>b{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--ink)}.tl>b.me{border-left:3px solid var(--red)}
 tr.on{background:var(--blue-bg)}.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0 4px}.bar i{display:block;height:100%;background:var(--blue)}.bar i.over{background:var(--red)}
 tr.go{cursor:pointer}tr.go:hover{background:var(--bg)}
 .tag{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px;white-space:nowrap;background:var(--bg);color:var(--soft)}
@@ -91,10 +99,12 @@ input[type=range]{width:100%;height:28px;padding:0;border:0;accent-color:var(--b
     <div id="map"></div>
     <div class="chip" id="src" role="status"></div>
     <div class="chip" id="legend"></div>
+    <section id="perf" aria-label="차량 위치 상세" hidden></section>
   </div>
   <aside>
     <nav role="tablist">
       <button role="tab" data-v="route">경로</button>
+      <button role="tab" data-v="cover">커버리지</button>
       <button role="tab" data-v="area">지역</button>
       <button role="tab" data-v="car">차량</button>
       <button role="tab" data-v="check">기능 확인</button>
@@ -264,10 +274,10 @@ function drawRoute() {
   M.clear(); const S = RT.s, km = Math.min(RT.total, tMin / 60 * SPEED), me = atKm(km);
   for (let i = 1; i < S.length; i++) { const c = (S[i].km + S[i - 1].km) / 2; if (nearest(atKm(c)) !== lagEdge(c, late)) M.line(S[i - 1], S[i], { color: '#e9948c', w: 15, op: .75 }); }
   for (let i = 1; i < S.length; i++) M.line(S[i - 1], S[i], { color: COLOR[S[i].e], w: 5 });
-  onRoute().forEach(o => M.circle({ lat: o.f.lat, lng: o.f.lng, r: 1900, color: COLOR[o.f.asg] || '#7b8894', stroke: o.st === 'bad' ? '#c8372d' : '#ffffff', op: 1, title: `${o.g.vid} · 배정 ${edgeName(o.f.asg)}`, click: () => openCar(o.g) }));
+  onRoute().forEach(o => M.circle({ lat: o.f.lat, lng: o.f.lng, r: 1900, color: COLOR[o.f.asg] || '#7b8894', stroke: o.st === 'bad' ? '#c8372d' : '#ffffff', op: 1, title: `${o.g.vid} · 배정 ${edgeName(o.f.asg)}`, click: () => perfCar(o.g, o.f.fin, o.f) }));
   const pick = edge(lagEdge(km, late)); if (pick) M.line(me, pick, { color: pick.id === nearest(me) ? '#17212b' : '#c8372d', w: 3, dash: true });
   RT.sw.forEach((w, i) => M.label(w, (i + 1) + '번 전환', 'rt'));
-  EDGES.forEach(e => M.label(e, e.name + ' Edge', 'lt')); M.circle({ ...me, r: 4200, color: '#17212b', op: 1 }); M.label(me, '차량', 'car rt');
+  EDGES.forEach(e => M.label(e, e.name + ' Edge', 'lt')); M.circle({ ...me, r: 4200, color: '#17212b', op: 1, title: '눌러서 자세히 보기', click: perfSim }); M.label(me, '차량', 'car rt');
   $('legend').innerHTML = `<b>경로 색: 가장 가까운 Edge</b><div class="lg">${EDGES.map(e => `<span><i style="background:${COLOR[e.id]}"></i>${e.name}</span>`).join('')}<span><i style="background:#e9948c"></i>더 먼 Edge를 받는 구간</span></div><div class="muted" style="margin-top:4px">원은 실제 배정 기록, 점선은 지금 서버가 고를 Edge입니다.</div>`;
 }
 const hm = m => { m = Math.round(m); return m >= 60 ? Math.floor(m / 60) + '시간 ' + (m % 60) + '분' : m + '분'; };
@@ -348,8 +358,8 @@ function leafletMap() {
   base.once('tileerror', () => { m.removeLayer(base); L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution: 'Tiles &copy; Esri' }).addTo(m); });
   return {
     clear: () => g.clearLayers(),
-    circle(o) { const c = L.circle([o.lat, o.lng], { radius: o.r, color: o.stroke || '#fff', weight: 1.5, fillColor: o.color, fillOpacity: o.op ?? .75 }).addTo(g); if (o.title) c.bindTooltip(esc(o.title)); if (o.click) c.on('click', o.click); },
-    line(a, b, o) { L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: o.color, weight: o.w, opacity: o.op ?? 1, dashArray: o.dash ? '6 8' : null }).addTo(g); },
+    circle(o) { const c = L.circle([o.lat, o.lng], { radius: o.r, color: o.stroke || '#fff', weight: 1.5, fillColor: o.color, fillOpacity: o.op ?? .75, interactive: !!(o.click || o.title) }).addTo(g); if (o.title) c.bindTooltip(esc(o.title)); if (o.click) c.on('click', o.click); },
+    line(a, b, o) { L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: o.color, weight: o.w, opacity: o.op ?? 1, dashArray: o.dash ? '6 8' : null, interactive: false }).addTo(g); },
     label(p, text, cls) { L.marker([p.lat, p.lng], { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="mk ${cls || ''}">${esc(text)}</div>` }) }).addTo(g); },
     fit(ps) { if (ps.length) m.fitBounds(ps.map(p => [p.lat, p.lng]), { padding: [70, 70], maxZoom: 11 }); },
   };
@@ -431,7 +441,7 @@ function drawCar() {
   EDGES.forEach(e => M.label(e, e.name + ' Edge', t.moved && e === asg ? 'off' : ''));
   const tr = track(g.vid, me.fin);
   for (let i = 1; i < tr.length; i++) M.line(tr[i - 1], tr[i], { color: COLOR[nearest(tr[i])], w: 4, op: .55 });
-  tr.forEach(p => M.circle({ lat: p.lat, lng: p.lng, r: 1500, color: COLOR[nearest(p)], op: 1, title: kst(p.at) + ' · 가까운 Edge ' + edgeName(nearest(p)) }));
+  tr.forEach(p => M.circle({ lat: p.lat, lng: p.lng, r: 1500, color: COLOR[nearest(p)], op: 1, title: kst(p.at) + ' · 가까운 Edge ' + edgeName(nearest(p)), click: () => perfCar(g, p.at) }));
   const H = history(g.vid), at = H.findIndex(h => h.cid === g.cid);
   H.forEach((h, i) => { if (i === at || isNaN(h.first.lat)) return; const e = edge(h.first.asg); if (e) M.line(h.first, e, { color: '#7b8894', w: 2 }); M.label(h.first, (i + 1) + '번째 업데이트'); });
   M.label(me, H.length > 1 ? (at + 1) + '번째 업데이트 (선택)' : '차량', 'car');
@@ -521,6 +531,129 @@ function panelLoop() {
   <div class="nums"><div><b>${T.tries - T.n}</b><span>추가 시도</span></div><div><b>${T.mv}</b><span>Edge 우회 건</span></div><div><b>${T.n - T.done}</b><span>끝내 실패</span></div></div>
   <p class="note">기준: 첫 시도 실패율 ${HOLD * 100}% 이상은 원인 확인 먼저, ${SMALL * 100}% 이상은 소량부터, ${MIN_ZONE}건 미만은 판단하지 않습니다. 임의로 정한 예시 기준이며 배포에 자동으로 반영되지 않습니다.</p>`;
 }
+// ── 위치를 누르면 뜨는 창. 수집한 위치로 계산할 수 있는 값만 보여준다 ──
+let PF = null, tapY = 0, tapX = 0;
+$('map').addEventListener('pointerdown', e => { const r = $('map').getBoundingClientRect(); tapX = e.clientX - r.left; tapY = e.clientY - r.top; }, true);
+function openPerf(o) {   // o: { vid, name, at, pts:[{lat,lng,at}], sim, g }
+  const seen = new Set(), pts = o.pts.filter(p => !isNaN(p.at) && !isNaN(p.lat) && Math.abs(p.at - o.at) <= 3600e3 && !seen.has(p.at) && seen.add(p.at)).sort((a, b) => a.at - b.at);
+  if (!pts.length) return;
+  const now = pts.reduce((a, b) => Math.abs(b.at - o.at) < Math.abs(a.at - o.at) ? b : a);
+  const M4 = EDGES.map(e => ({ id: e.id, name: e.name + ' Edge', big: e.name + ' Edge까지 거리', unit: 'km', color: COLOR[e.id], v: pts.map(p => ({ t: p.at, y: kmTo(p, e) })) }));
+  // 속도는 앞 위치와의 직선거리를 걸린 시간으로 나눈 값
+  M4.push({ id: 'spd', name: '이동 속도', big: '이동 속도', unit: 'km/h', color: '#7a3fb0', v: pts.slice(1).map((p, i) => ({ t: p.at, y: kmTo(pts[i], p) / ((p.at - pts[i].at) / 3600e3) })) });
+  const tries = o.sim ? [] : all.filter(a => a.vid === o.vid && Math.abs(a.fin - o.at) <= 3600e3);
+  PF = { ...o, now, M4, tries, sel: PF?.sel || nearest(now) }; drawPerf();
+  // 누른 점을 가리지 않게 아래에 자리가 있으면 아래, 없으면 위에 띄운다
+  const b = $('perf'), low = tapY < b.parentNode.clientHeight - b.offsetHeight - 32; const hid = !low && tapY < b.offsetHeight + 20 && tapX > b.offsetWidth + 24; b.style.right = hid ? 'auto' : '12px'; b.style.left = hid ? '12px' : 'auto'; b.style.top = low ? 'auto' : '12px'; b.style.bottom = low ? '24px' : 'auto';
+}
+const pfNow = m => m.v.reduce((a, b) => !a || Math.abs(b.t - PF.now.at) < Math.abs(a.t - PF.now.at) ? b : a, null);
+const pfVal = m => { const v = pfNow(m); return v ? Math.round(v.y) + m.unit : '기록 부족'; };
+function pfSvg(m, W, H, big) {
+  const a = PF.at - 3600e3, X = t => (t - a) / 7200e3 * W, top = pfTop(m), Y = y => H - y / top * H, P = m.v.map(p => X(p.t).toFixed(1) + ',' + Y(p.y).toFixed(1));
+  const grid = big ? [...Array(11)].map((_, i) => `<path d="M${W * (i + 1) / 12} 0V${H}"/>`).join('') + [1, 2, 3, 4].map(i => `<path d="M0 ${H * i / 5}H${W}"/>`).join('') : '';
+  const dots = big ? m.v.map(p => `<path d="M${X(p.t)} ${Y(p.y)}h0" stroke="${m.color}" stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join('') : '';
+  const ev = big ? PF.tries.map(t => `<path d="M${X(t.fin)} 0V${H}" stroke="${t.res === 'OK' ? '#1b7f4f' : '#c8372d'}" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join('') + `<path d="M${W / 2} 0V${H}" stroke="#17212b" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>` : '';
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><g stroke="#e1e6ea" fill="none">${grid}</g>${P.length > 1 ? `<polygon points="${X(m.v[0].t)},${H} ${P.join(' ')} ${X(m.v.at(-1).t)},${H}" fill="${m.color}" opacity=".18"/><polyline points="${P.join(' ')}" fill="none" stroke="${m.color}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>` : ''}${dots}${ev}</svg>`;
+}
+const pfTop = m => { const x = Math.max(10, ...m.v.map(p => p.y)), k = 10 ** Math.floor(Math.log10(x)); return [1, 2, 3, 5, 10].map(n => n * k).find(n => n >= x * 1.05) || 20 * k; };
+function drawPerf() {
+  const m = PF.M4.find(x => x.id === PF.sel), p = PF.now, t = PF.tries.reduce((a, b) => !a || Math.abs(b.fin - PF.at) < Math.abs(a.fin - PF.at) ? b : a, null);
+  const cur = PF.sim ? [['가까운 Edge', edgeName(nearest(p))]] : [['가까운 Edge', edgeName(nearest(p))], ['배정된 Edge', edgeName(t?.asg)], ['받은 Edge', edgeName(t?.got)], ['업데이트', t ? (t.res === 'OK' ? '성공' : '실패' + (t.reason ? ' · ' + (REASON[t.reason] || t.reason) : '')) : '이 시간대에 없음'], ['펌웨어', t?.ver || '기록 없음']];
+  const T = x => PF.sim ? '출발 ' + (x < 0 ? '전' : hm(x / 60e3)) : kst(x);
+  $('perf').hidden = false;
+  $('perf').innerHTML = `<div class="ph"><b>${esc(PF.name)}</b>${PF.sim ? '<span class="tag mid">계산값</span>' : demo ? '<span class="tag mid">예시 데이터</span>' : ''}${PF.g && view !== 'car' ? '<button id="pfGo">차량 탭에서 보기</button>' : ''}<button id="pfX" aria-label="닫기">✕</button></div>
+  <div class="pb"><div class="pl">${PF.M4.map(x => `<button data-m="${x.id}" aria-pressed="${x.id === PF.sel}">${pfSvg(x, 54, 38)}<span>${x.name}<small>${pfVal(x)}</small></span></button>`).join('')}</div>
+  <div class="pm"><div class="pt"><b>${m.big}</b><span class="muted">${pfTop(m)}${m.unit}</span></div>${pfSvg(m, 600, 150, true)}<div class="px"><span>${T(PF.at - 3600e3)}</span><span>누른 시각</span><span>${T(PF.at + 3600e3)}</span></div>
+  <div class="pd"><div><span class="muted">그때 값</span><b style="color:${m.color}">${pfVal(m)}</b></div><dl>${[['시각', T(p.at)], ['위도, 경도', p.lat.toFixed(3) + ', ' + p.lng.toFixed(3)], ...cur].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
+  <p class="muted" style="margin-top:8px;font-size:12px">${PF.sim ? '시속 ' + SPEED + 'km로 달린다고 계산한 값입니다.' : `${m.v.length < 2 ? '앞뒤 1시간의 위치 기록이 적어 선을 그릴 수 없습니다. ' : ''}세로선: 초록은 업데이트 성공, 빨강은 실패. 거리는 직선거리입니다. 다운로드 속도는 수집하지 않아 표시할 수 없습니다.`}</p></div></div>`;
+  $('perf').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { PF.sel = b.dataset.m; drawPerf(); $('perf').querySelector(`[data-m="${PF.sel}"]`).focus(); });
+  $('pfX').onclick = closePerf; if ($('pfGo')) $('pfGo').onclick = () => openCar(PF.g);
+}
+function closePerf() { $('perf').hidden = true; }
+addEventListener('keydown', e => { if (e.key === 'Escape') closePerf(); });
+// 업데이트 기록의 위치도 그래프에 넣는다. 위치 기록이 따로 없는 차량이 있다
+const perfCar = (g, at, p) => openPerf({ vid: g.vid, name: g.vid, at, g, pts: [...(POS.get(g.vid) || []), ...(p ? [{ lat: p.lat, lng: p.lng, at }] : [])] });
+const perfSim = () => { const at = Math.min(tMin, RT.total / SPEED * 60) * 60e3, end = RT.total / SPEED * 3600e3, pts = [{ ...atKm(at / 3600e3 * SPEED), at }]; for (let t = 0; t < end; t += 300e3) pts.push({ ...atKm(t / 3600e3 * SPEED), at: t }); openPerf({ name: '가상 차량 · 서울 → 부산', at, pts, sim: true }); };
+
+// ── 커버리지와 핸드오프. 반경과 여유 거리는 가정값이다. 서버는 반경 없이 업데이트를 요청할 때 가장 가까운 Edge 를 고른다 ──
+let covR = 130, covH = 20, playing = 0;
+const covers = p => EDGES.filter(e => kmTo(p, e) <= covR);
+// 지금 Edge 보다 margin km 넘게 가까운 Edge 가 있을 때만 바꾼다
+const step = (cur, p, margin) => { const n = nearest(p); return !cur || (n !== cur && kmTo(p, edge(cur)) - kmTo(p, edge(n)) > margin) ? n : cur; };
+function routeSwitch(margin) { let cur = '', out = []; for (const p of RT.s) { const n = step(cur, p, margin); if (cur && n !== cur) out.push({ ...p, from: cur, to: n }); cur = n; } return out; }
+function edgeAt(km, margin) { let cur = nearest(RT.s[0]); for (const w of routeSwitch(margin)) if (w.km <= km) cur = w.to; return cur; }
+// 경로를 겹치는 Edge 수로 나눈 구간
+function covSpans(test) { const out = []; let a = null; RT.s.forEach((p, i) => { const ok = test(p); if (ok && a === null) a = p.km; if (a !== null && (!ok || i === RT.s.length - 1)) { out.push([a, p.km]); a = null; } }); return out; }
+const covLen = test => covSpans(test).reduce((x, [a, b]) => x + b - a, 0);
+// 실제 기록: 앞뒤 업데이트에서 배정 Edge 가 바뀐 경우
+function realSwitch() {
+  const m = new Map(), out = []; for (const g of groups(all)) if (!isNaN(g.first.lat) && edge(g.first.asg)) (m.get(g.vid) || m.set(g.vid, []).get(g.vid)).push(g);
+  for (const l of m.values()) for (let i = 1; i < l.length; i++) if (l[i - 1].first.asg !== l[i].first.asg) out.push({ g: l[i], a: l[i - 1].first, b: l[i].first });
+  return out;
+}
+// 실제 위치 기록에 두 규칙을 적용했을 때 바뀌는 횟수
+function flips(margin) { let n = 0; for (const l of POS.values()) { let cur = ''; for (const p of [...l].filter(p => !isNaN(p.at)).sort((a, b) => a.at - b.at)) { const x = step(cur, p, margin); if (cur && x !== cur) n++; cur = x; } } return n; }
+function drawBorder() {
+  // 두 Edge 에서 거리가 같은 선. 세 번째 Edge 가 더 가까운 곳은 뺀다
+  EDGES.forEach((a, i) => EDGES.slice(i + 1).forEach(b => {
+    const c = Math.cos((a.lat + b.lat) / 2 * Math.PI / 180), dx = (b.lng - a.lng) * c, dy = b.lat - a.lat, L = Math.hypot(dx, dy), P = k => ({ lat: (a.lat + b.lat) / 2 + dx / L * k / 111, lng: (a.lng + b.lng) / 2 - dy / L * k / 111 / c });
+    for (let k = -240; k < 240; k += 12) { const m = P(k + 3), d = kmTo(m, a); if (d <= covR && EDGES.every(e => kmTo(m, e) >= d - 1)) M.line(P(k), P(k + 7), { color: '#17212b', w: 2, op: .7 }); }
+  }));
+}
+function drawCover() {
+  M.clear(); const S = RT.s, km = Math.min(RT.total, tMin / 60 * SPEED), me = atKm(km), cur = edgeAt(km, covH);
+  EDGES.forEach(e => M.circle({ lat: e.lat, lng: e.lng, r: covR * 1000, color: COLOR[e.id], stroke: COLOR[e.id], op: .16 }));
+  drawBorder();
+  for (let i = 1; i < S.length; i++) { const n = covers(S[i]).length; if (n !== 1) M.line(S[i - 1], S[i], { color: n ? '#f2b705' : '#c8372d', w: 13, op: .8 }); }
+  for (let i = 1; i < S.length; i++) M.line(S[i - 1], S[i], { color: COLOR[edgeAt(S[i].km, covH)], w: 5 });
+  if (!playing) realSwitch().slice(0, 200).forEach(x => M.circle({ lat: x.b.lat, lng: x.b.lng, r: 2600, color: COLOR[x.b.asg], stroke: '#17212b', op: 1, title: `${x.g.vid} · ${edgeName(x.a.asg)} → ${edgeName(x.b.asg)}`, click: () => perfCar(x.g, x.b.fin, x.b) }));
+  covers(me).filter(e => e.id !== cur).forEach(e => M.line(me, e, { color: COLOR[e.id], w: 3, dash: true }));
+  M.line(me, edge(cur), { color: COLOR[cur], w: 5 });
+  routeSwitch(covH).forEach(w => M.label(w, `${edgeName(w.from)} → ${edgeName(w.to)}`, 'rt'));
+  EDGES.forEach(e => M.label(e, e.name + ' Edge', 'lt')); M.circle({ ...me, r: 4200, color: '#17212b', op: 1, title: '눌러서 자세히 보기', click: perfSim }); M.label(me, '차량 · ' + edgeName(cur), 'car rt');
+  $('legend').innerHTML = `<b>큰 원: 가정한 커버리지 ${covR}km</b><div class="lg">${EDGES.map(e => `<span><i style="background:${COLOR[e.id]}"></i>${e.name}</span>`).join('')}<span><i style="background:#f2b705"></i>겹치는 구간</span><span><i style="background:#c8372d"></i>빈 구간</span></div><div class="muted" style="margin-top:4px">검은 점선은 두 Edge까지 거리가 같은 경계, 테두리가 검은 점은 배정이 바뀐 기록입니다.</div>`;
+}
+function covNow() {
+  const km = Math.min(RT.total, tMin / 60 * SPEED), me = atKm(km), cur = edgeAt(km, covH), c = covers(me), x = k => k / RT.total * 100, near = nearest(me);
+  $('cT').textContent = hm(tMin) + ' · ' + Math.round(km) + 'km'; $('cR').textContent = covR + 'km'; $('cH').textContent = covH + 'km';
+  $('cNums').innerHTML = `<div><b>${Math.round(covLen(p => covers(p).length > 1))}km</b><span>겹치는 구간</span></div><div><b>${Math.round(covLen(p => !covers(p).length))}km</b><span>빈 구간</span></div><div><b>${routeSwitch(covH).length}번</b><span>핸드오프</span></div>`;
+  $('cNow').innerHTML = `<div class="kv"><span>연결된 Edge</span><b>${edgeName(cur)}</b></div><div class="kv"><span>닿는 Edge</span><b>${c.map(e => e.name).join(', ') || '없음'}</b></div><p style="margin-top:10px">${!c.length ? '커버리지 밖입니다.' : cur !== near ? `${edgeName(near)}이 더 가깝지만 차이가 ${covH}km를 넘지 않아 아직 ${edgeName(cur)}을 씁니다.` : c.length > 1 ? '겹치는 구역입니다. 다른 Edge로 넘어갈 수 있습니다.' : '한 Edge만 닿는 구역입니다.'}</p>`;
+  $('cTl').innerHTML = EDGES.map(e => `<div><span>${e.name}</span>${covSpans(p => kmTo(p, e) <= covR).map(([a, b]) => `<i style="left:${x(a)}%;width:${x(b - a)}%;background:${COLOR[e.id]}"></i>`).join('')}</div>`).join('') + routeSwitch(covH).map(w => `<b style="left:${x(w.km)}%"></b>`).join('') + `<b class="me" style="left:min(${x(km)}%,calc(100% - 3px))"></b>`;
+}
+function covTable() {
+  const A = routeSwitch(0), B = routeSwitch(covH), r = realSwitch(), hit = r.filter(x => covers(x.b).length > 1).length;
+  $('cTab').innerHTML = `<h3>언제 바꾸나</h3><table><tr><th>전환</th><th class="r">가까우면 바로</th><th class="r">${covH}km 여유</th></tr>${A.map(w => { const b = B.find(v => v.to === w.to); return `<tr><td>${edgeName(w.from)} → ${edgeName(w.to)}</td><td class="r">${Math.round(w.km)}km</td><td class="r">${b ? Math.round(b.km) + 'km' : '안 바꿈'}</td></tr>`; }).join('')}<tr><td>위치 기록에 적용</td><td class="r">${flips(0).toLocaleString()}번</td><td class="r">${flips(covH).toLocaleString()}번</td></tr></table>
+  <h3>배정이 바뀐 기록${demo ? ' (예시 데이터)' : ''}</h3>${r.length ? `<p>두 업데이트 사이에 배정 Edge가 바뀐 <b>${r.length.toLocaleString()}번</b> 중 <b>${hit.toLocaleString()}번</b>은 새로 배정받은 위치가 겹치는 구역이었습니다.${r.length > 200 ? ' 지도에는 200개만 표시합니다.' : ''}</p>` : '<p>배정 Edge가 바뀐 기록이 없습니다.</p>'}`;
+}
+function panelCover() {
+  return `<h2>겹치는 구간에서 Edge를 바꿔 봅니다</h2><p class="muted">${esc(roadName)} · 시속 ${SPEED}km · 계산으로 만든 화면</p>
+  <div class="nums" id="cNums"></div>
+  <div class="row" style="justify-content:flex-start"><button class="pri" id="cPlay">서울 → 부산 재생</button></div>
+  <label class="sl"><span>출발 후 시간 <b id="cT"></b></span><input type="range" id="cTi" min="0" max="${Math.ceil(RT.total / SPEED * 60)}" value="${tMin}"></label>
+  <div id="cNow"></div>
+  <h3>경로를 펼쳐 보면</h3><div class="tl" id="cTl"></div><p class="muted">막대가 위아래로 함께 있는 곳이 겹치는 구간입니다. 점선은 핸드오프, 빨간 선은 차량입니다.</p>
+  <h3>가정 바꿔 보기</h3>
+  <label class="sl" style="margin-top:0"><span>커버리지 반경 <b id="cR"></b></span><input type="range" id="cRi" min="50" max="220" step="5" value="${covR}"></label>
+  <label class="sl"><span>핸드오프 여유 거리 <b id="cH"></b></span><input type="range" id="cHi" min="0" max="60" step="5" value="${covH}"></label>
+  <p class="muted" style="margin-top:6px">새 Edge가 이만큼 더 가까워야 바꿉니다. 경계에서 Edge가 왔다 갔다 하는 것을 줄입니다.</p>
+  <div id="cTab"></div>
+  <p class="note">지금 Orbit 서버에는 커버리지 반경과 여유 거리가 없습니다. 차량이 업데이트를 요청할 때 가장 가까운 Edge를 고르고, 받는 도중에 이동했다고 바꾸지는 않습니다 (server #121). 통신 기지국의 핸드오프처럼 연결을 이어 주는 기능이 아니라, 넣는다면 어떻게 될지 보는 화면입니다.</p>`;
+}
+function stopPlay() { clearInterval(playing); playing = 0; }
+function bindCover() {
+  let q = 0; const redraw = () => { covNow(); if (!q) q = requestAnimationFrame(() => { q = 0; if (view === 'cover') drawCover(); }); };
+  const halt = () => { if (playing) { stopPlay(); $('cPlay').textContent = '서울 → 부산 재생'; redraw(); } };
+  covNow(); covTable();
+  $('cTi').oninput = e => { halt(); tMin = +e.target.value; redraw(); };
+  $('cRi').oninput = e => { covR = +e.target.value; redraw(); }; $('cHi').oninput = e => { covH = +e.target.value; redraw(); };
+  $('cRi').onchange = $('cHi').onchange = covTable;
+  $('cPlay').onclick = () => {
+    if (playing) return halt();
+    const end = +$('cTi').max; if (tMin >= end) tMin = 0; $('cPlay').textContent = '멈춤';
+    playing = setInterval(() => { tMin = Math.min(end, tMin + 2); $('cTi').value = tMin; redraw(); if (tMin >= end) halt(); }, 100);
+  };
+}
+
 // ── 경로 최적화: route-opt/pipeline.py 가 쌓은 작업 요약. 업데이트 기록과는 다른 데이터라 탭과 CSV 를 나눈다 ──
 const SYNC_MB = 8, QPM = 60;
 // 2026-12-21 확인. [이 건수까지, 1,000건당 USD]. 첫 구간은 무료 한도. pipeline.py 의 PRICE 와 같은 값
@@ -587,12 +720,13 @@ function bindOpt() {
   $('xIn').oninput = e => { optX = +e.target.value; $('xOut').textContent = optX + '번'; $('optCost').innerHTML = optCostHtml(); $('optTot').textContent = usd(optTotal()); };
 }
 function render(fit) {
+  stopPlay(); closePerf();
   const id = ++seq;
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === view));
-  $('panel').innerHTML = view === 'route' ? panelRoute() : view === 'area' ? panelArea() : view === 'car' ? panelCar() : view === 'check' ? panelCheck() : view === 'load' ? panelLoad() : view === 'opt' ? panelOpt() : panelLoop();
+  $('panel').innerHTML = view === 'route' ? panelRoute() : view === 'cover' ? panelCover() : view === 'area' ? panelArea() : view === 'car' ? panelCar() : view === 'check' ? panelCheck() : view === 'load' ? panelLoad() : view === 'opt' ? panelOpt() : panelLoop();
   $('camp').hidden = view === 'opt'; $('dataTag').hidden = view === 'opt' ? !optDemo : view !== 'load' && !demo; $('dataTag').textContent = view === 'load' ? '1218-2 시험 기록' : '예시 데이터'; $('dataTag').className = 'tag ' + (view === 'load' ? 'ok' : 'mid');
   $('panel').scrollTop = 0;
-  if (view === 'route') { drawRoute(); bindRoute(); } else if (view === 'car') drawCar(); else if (view === 'load') drawLoad(); else if (view === 'opt') { drawOpt(); bindOpt(); } else drawArea();
+  if (view === 'route') { drawRoute(); bindRoute(); } else if (view === 'car') drawCar(); else if (view === 'load') drawLoad(); else if (view === 'opt') { drawOpt(); bindOpt(); } else if (view === 'cover') { drawCover(); bindCover(); } else drawArea();
   $('panel').querySelectorAll('.go[data-k]').forEach(r => { const go = () => openCar(G.find(g => g.vid + '|' + g.cid === r.dataset.k)); r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter') go(); }; });
   if (view === 'car' && car) {
     const t = car.tries.find(x => x.moved) || car.last;
@@ -600,7 +734,7 @@ function render(fit) {
       M.fit([t, ...track(car.vid, t.fin), edge(t.got), edge(t.asg), ...history(car.vid).map(h => h.first).filter(f => !isNaN(f.lat))].filter(Boolean));
       if (isRouto) M.district(t, () => id === seq).then(n => { if (n && id === seq) $('dist').textContent = n; }).catch(() => { if (id === seq) $('dist').textContent = t.zone + ' (루토 구역 조회 실패)'; });
     }
-  } else if (view === 'opt') { if (fit) M.fit(optMapped().map(optAt)); } else if (view === 'route' || view === 'load') { M.fit([...EDGES, ...RT.s]); } else if (fit) M.fit([...EDGES, ...located().map(g => g.first)]);
+  } else if (view === 'opt') { if (fit) M.fit(optMapped().map(optAt)); } else if (view === 'route' || view === 'load' || view === 'cover') { M.fit([...EDGES, ...RT.s]); } else if (fit) M.fit([...EDGES, ...located().map(g => g.first)]);
 }
 function openCar(g) { car = g; view = 'car'; render(); }
 function choose() { const c = $('camp').value; G = groups(all.filter(a => !c || a.cid === c)); const hv = handoffs().filter(h => !c || h.g.cid === c), H = hv.find(h => h.ok) || hv[0]; car = (H && G.find(g => g.vid === H.vid && g.cid === H.g.cid)) || [...G].sort((a, b) => b.moved - a.moved || b.tries.length - a.tries.length)[0] || null; render(true); }
@@ -613,7 +747,7 @@ function load(rows, isDemo) {
   $('camp').innerHTML = '<option value="">전체 캠페인</option>' + cs.map(c => `<option value="${esc(c)}">캠페인 ${esc(c)}</option>`).join('');
   view = 'route'; choose();
 }
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => { const was = view; view = b.dataset.v; render(was === 'car' || was === 'load' || was === 'opt' || view === 'opt'); });
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { const was = view; view = b.dataset.v; render(was === 'car' || was === 'load' || was === 'opt' || was === 'cover' || view === 'opt'); });
 $('camp').onchange = choose;
 $('csvBtn').onclick = () => $('file').click();
 async function read(files) { const r = []; for (const f of files) for (const x of parseCSV(await f.text())) r.push(x); const o = r.filter(isOpt), u = r.filter(x => !isOpt(x)); if (u.length || !o.length) load(u, false); if (o.length && loadOpt(o, false)) { view = 'opt'; render(true); } }
