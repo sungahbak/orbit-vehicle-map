@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORBIT 업데이트 지도</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+  // 루토 키는 파일에 저장하지 않는다. 이 탭의 sessionStorage 에만 두고 탭을 닫으면 사라진다.
+  var ROUTO_KEY = '';
+  try { ROUTO_KEY = sessionStorage.getItem('routoKey') || ''; } catch (e) {}
+  var CARTO_KEY = '';
+  try { CARTO_KEY = sessionStorage.getItem('cartoKey') || ''; } catch (e) {}
+  if (ROUTO_KEY) document.write('<script src="https://api.routo.com/v2/maps/map?key=' + encodeURIComponent(ROUTO_KEY) + '"><\/script>');
+</script>
+<style>
+:root{--ink:#17212b;--soft:#5b6874;--line:#e1e6ea;--bg:#f4f6f8;--card:#fff;--blue:#1769e0;--blue-bg:#e8f0fd;--red:#c8372d;--red-bg:#fdecea;--green:#1b7f4f;--amber:#8a5a00;--amber-bg:#fff4d9}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{font:15px/1.55 Pretendard,system-ui,'Malgun Gothic',sans-serif;color:var(--ink);background:var(--bg);height:100vh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:18px;font-weight:700;margin-right:auto}
+h2{font-size:20px;font-weight:700;line-height:1.35}
+h3{font-size:14px;font-weight:700;margin:22px 0 8px}
+button,select,input{font:inherit;font-size:14px;color:inherit;background:var(--card);border:1px solid #cbd3da;border-radius:8px;height:38px;padding:0 13px}
+button{cursor:pointer;font-weight:600}
+button:hover{border-color:var(--soft)}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+:focus-visible{outline:3px solid #8db7f5;outline-offset:1px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 430px;min-height:0}
+.mapwrap{position:relative;min-height:0}
+#map{position:absolute;inset:0;z-index:0}
+.chip{position:absolute;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 13px;font-size:13px}
+#src{left:60px;top:12px}
+#legend{left:12px;bottom:26px;max-width:330px}
+.lg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px}
+.lg i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.lg i.ln{width:22px;height:0;border-radius:0;border-top:3px solid var(--blue);vertical-align:4px}
+aside{background:var(--card);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+nav{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--line)}
+nav button{padding:0;font-size:13px;border:0;border-bottom:3px solid transparent;border-radius:0;height:48px;color:var(--soft)}
+nav button[aria-selected=true]{color:var(--blue);border-bottom-color:var(--blue)}
+#panel{overflow-y:auto;padding:20px}
+.muted{color:var(--soft);font-size:13px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px;padding:14px 0;border-block:1px solid var(--line)}
+.nums b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.nums span{font-size:13px;color:var(--soft)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;color:var(--soft);font-weight:600;text-align:left}
+th,td{padding:8px 4px;border-bottom:1px solid var(--line)}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+tr.on{background:var(--blue-bg)}.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0 4px}.bar i{display:block;height:100%;background:var(--blue)}.bar i.over{background:var(--red)}
+tr.go{cursor:pointer}tr.go:hover{background:var(--bg)}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px;white-space:nowrap;background:var(--bg);color:var(--soft)}
+.tag.ok{background:#e5f5ec;color:var(--green)}.tag.bad{background:var(--red-bg);color:var(--red)}.tag.mid{background:var(--amber-bg);color:var(--amber)}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
+.kv span{color:var(--soft)}.kv b{text-align:right;font-weight:600;overflow-wrap:anywhere}
+.loop{list-style:none;padding:0;display:grid;gap:2px;counter-reset:s}
+.loop li{counter-increment:s;display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.loop li::before{content:counter(s);width:22px;height:22px;border-radius:50%;background:var(--blue-bg);color:var(--blue);font-size:12px;font-weight:700;display:grid;place-items:center}
+.loop li.no::before{background:var(--bg);color:var(--soft)}
+.note{margin-top:14px;font-size:13px;color:var(--soft)}
+dialog{border:0;border-radius:14px;padding:24px;width:min(440px,92vw);color:var(--ink);margin:auto}
+dialog::backdrop{background:rgba(15,25,35,.45)}
+dialog input{width:100%;margin:14px 0 8px}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.mk{background:var(--card);border:2px solid var(--ink);border-radius:8px;padding:2px 8px;font:600 12px Pretendard,sans-serif;white-space:nowrap;width:max-content;transform:translate(-50%,-50%)}
+.mk.car{background:var(--ink);color:#fff}
+.mk.lt{transform:translate(calc(-100% - 12px),-50%)}.mk.rt{transform:translate(14px,-50%)}
+.mk.off{border-color:var(--red);color:var(--red)}
+@media(max-width:900px){body{height:auto}main{grid-template-columns:1fr}.mapwrap{height:60vh}aside{border-left:0}}
+input[type=range]{width:100%;height:28px;padding:0;border:0;accent-color:var(--blue)}
+.sl{display:block;margin-top:14px;font-size:14px}.sl span{display:flex;justify-content:space-between}.sl b{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header>
+  <h1>ORBIT 업데이트 지도</h1>
+  <span class="tag mid" id="dataTag">예시 데이터</span>
+  <select id="camp" aria-label="캠페인 선택"></select>
+  <input type="file" id="file" accept=".csv,text/csv" multiple hidden>
+  <input type="file" id="routeFile" accept=".json,.geojson,application/json" hidden>
+  <button id="keyBtn">지도 키</button>
+  <button id="sqlBtn">Athena 쿼리 복사</button>
+  <button class="pri" id="csvBtn">Athena CSV 열기</button>
+</header>
+<main>
+  <div class="mapwrap">
+    <div id="map"></div>
+    <div class="chip" id="src" role="status"></div>
+    <div class="chip" id="legend"></div>
+  </div>
+  <aside>
+    <nav role="tablist">
+      <button role="tab" data-v="route">경로</button>
+      <button role="tab" data-v="area">지역</button>
+      <button role="tab" data-v="car">차량</button>
+      <button role="tab" data-v="check">기능 확인</button>
+      <button role="tab" data-v="load">부하 시험</button>
+      <button role="tab" data-v="loop">다음 배포</button>
+      <button role="tab" data-v="opt">최적화</button>
+    </nav>
+    <div id="panel"></div>
+  </aside>
+</main>
+<dialog id="dlg" aria-labelledby="dlgT">
+  <h2 id="dlgT">지도 키 넣기</h2>
+  <p class="muted" style="margin-top:6px">둘 중 있는 것만 넣으세요. 루토 키가 있으면 루토 지도를, 없으면 CARTO 지도를 씁니다. 키는 이 탭에만 보관되고 파일에는 저장되지 않습니다. 저장하면 화면을 새로 여니 CSV는 그 뒤에 불러오세요.</p>
+  <label style="display:block;margin-top:16px;font-size:14px;font-weight:600">루토 API 키<input id="keyIn" type="password" autocomplete="off" style="margin:6px 0 0"></label>
+  <label style="display:block;margin-top:14px;font-size:14px;font-weight:600">CARTO 키<input id="cartoIn" type="password" autocomplete="off" style="margin:6px 0 0"></label>
+  <div class="row"><button id="keyOff">키 지우기</button><button id="keyNo">닫기</button><button class="pri" id="keyOk">저장</button></div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const EDGES = [
+  { id: 'edge-seoul', name: '서울', lat: 37.5665, lng: 126.9780 },
+  { id: 'edge-daejeon', name: '대전', lat: 36.3504, lng: 127.3845 },
+  { id: 'edge-busan', name: '부산', lat: 35.1796, lng: 129.0756 },
+];
+const edge = id => EDGES.find(e => e.id === id);
+const edgeName = id => edge(id)?.name || id || '기록 없음';
+// 화면에 그대로 적어 두는 판정 기준
+const MIN_CELL = 5, MIN_ZONE = 10, HOLD = 0.20, SMALL = 0.10, CELL = 0.3;
+
+/* ---------- 데이터 ---------- */
+function parseCSV(text) {
+  const t = text.replace(/^\uFEFF/, ''), rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"' && t[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cur); if (row.some(x => x)) rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  row.push(cur); if (row.some(x => x)) rows.push(row);
+  const h = (rows.shift() || []).map(x => x.trim().toLowerCase());
+  return rows.map(r => Object.fromEntries(h.map((k, i) => [k, (r[i] ?? '').trim()])));
+}
+// 시간대 표기가 없으면 UTC 로 읽는다 (수집 Lambda 가 UTC 로 내보냄)
+function ms(s) {
+  if (!s) return NaN;
+  let t = s.replace(' UTC', 'Z').replace(' ', 'T');
+  if (!/(z|[+-]\d\d:?\d\d)$/i.test(t)) t += 'Z';
+  return Date.parse(t);
+}
+const kst = t => isNaN(t) ? '-' : new Date(t).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+function zoneOf(lat, lng) {
+  if (!(lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132)) return '영역 밖';
+  if (lat < 34) return '제주';
+  if (lat >= 37) return lng < 127.6 ? '수도권' : '강원';
+  if (lat >= 36 && lng < 128) return '충청';
+  return lat < 36 && lng < 127.7 ? '호남' : '영남';
+}
+// 상태·이벤트 레코드를 "차량 × 캠페인 × 종료 시각" 한 번의 시도로 합친다. 같은 결과가 여러 스냅샷에 찍혀도 한 번만 센다.
+let POS = new Map();   // 차량별 위치 기록. 지나온 길을 그릴 때 쓴다
+function build(rows) {
+  const A = new Map(), pos = new Map();
+  for (const r of rows) {
+    const vid = r.external_id; if (!vid) continue;
+    const lat = parseFloat(r.latitude), lng = parseFloat(r.longitude), at = ms(r.location_updated_at || r.updated_at);
+    const located = !isNaN(lat) && !isNaN(lng);
+    if (located) { if (!pos.has(vid)) pos.set(vid, []); pos.get(vid).push({ lat, lng, at }); }
+    const res = /^succe/i.test(r.result) ? 'OK' : /^fail/i.test(r.result) ? 'FAIL' : '';
+    const fin = ms(r.finished_at);
+    if (!res || isNaN(fin)) continue;
+    const k = vid + '|' + (r.campaign_id || '-') + '|' + fin;
+    const a = A.get(k) || { vid, cid: r.campaign_id || '-', fin, res, model: '', reason: '', got: '', asg: '', lat: NaN, lng: NaN, ver: '' };
+    a.model ||= r.model || ''; a.reason ||= r.failure_reason || '';
+    a.got ||= r.edge_id || r.downloaded_edge_id || ''; a.asg ||= r.assigned_edge_id || ''; a.ver ||= r.current_version || '';
+    if (located && isNaN(a.lat)) { a.lat = lat; a.lng = lng; }
+    A.set(k, a);
+  }
+  POS = pos;
+  const list = [...A.values()].sort((x, y) => x.fin - y.fin);
+  for (const a of list) {
+    if (isNaN(a.lat)) {
+      const p = (pos.get(a.vid) || []).map(p => ({ ...p, d: Math.abs(p.at - a.fin) })).sort((x, y) => x.d - y.d)[0];
+      if (p && p.d <= 15 * 60e3) { a.lat = p.lat; a.lng = p.lng; }
+    }
+    a.zone = isNaN(a.lat) ? '' : zoneOf(a.lat, a.lng);
+    a.moved = !!(a.asg && a.got && a.asg !== a.got);
+  }
+  return list;
+}
+function buildChanges(rows) {
+  const m = new Map();
+  for (const r of rows) if (r.record_type === 'campaign_change' && r.last_change_action) m.set(r.campaign_id + '|' + r.last_changed_at, { cid: r.campaign_id, name: r.campaign_name || '캠페인 ' + r.campaign_id, stage: r.rollout_current_stage, act: r.last_change_action, by: r.last_change_trigger, at: ms(r.last_changed_at), ok: parseInt(r.last_change_success_count), no: parseInt(r.last_change_failure_count) });
+  return [...m.values()].sort((a, b) => b.at - a.at);
+}
+// 같은 차량의 연속한 두 업데이트 사이에 가장 가까운 Edge 가 바뀌었는지, 배정도 따라 바뀌었는지
+const nearest = a => [...EDGES].sort((x, y) => kmTo(a, x) - kmTo(a, y))[0].id;
+function history(vid) { return groups(all.filter(a => a.vid === vid)); }
+function handoffs() {
+  const m = new Map(); for (const g of groups(all)) { if (isNaN(g.first.lat) || !g.first.asg) continue; if (!m.has(g.vid)) m.set(g.vid, []); m.get(g.vid).push(g); }
+  const out = [];
+  for (const [vid, l] of m) for (let i = 1; i < l.length; i++) { const a = l[i - 1].first, b = l[i].first; if (nearest(a) !== nearest(b)) out.push({ vid, g: l[i], a, b, ok: b.asg === nearest(b) }); }
+  return out;
+}
+function groups(list) {
+  const g = new Map();
+  for (const a of list) { const k = a.vid + '|' + a.cid; if (!g.has(k)) g.set(k, { vid: a.vid, cid: a.cid, model: a.model, tries: [] }); g.get(k).tries.push(a); }
+  return [...g.values()].map(x => ({ ...x, first: x.tries[0], last: x.tries.at(-1), moved: x.tries.some(t => t.moved) }));
+}
+// ── 경로: 차량 에이전트 route 모드(agent #50)와 같은 경유지·속도 ──
+const SPEED = 90, STRAIGHT = [[37.56, 126.97], [36.35, 127.38], [35.18, 129.07]].map(([lat, lng]) => ({ lat, lng }));
+let carSpeed = 90;    // 시험에서 차량이 움직인 속도. 1218-2 시험은 roam 300km/h
+const holdKm = () => Math.round(carSpeed / 6);   // 수집 간격 10분 동안 움직이는 거리. 경계에서 이 안쪽이면 판정하지 않는다
+const NEAR_KM = 5;    // 경로에서 이보다 떨어진 기록은 경로 차량으로 보지 않는다
+const COLOR = { 'edge-seoul': '#1769e0', 'edge-daejeon': '#1b7f4f', 'edge-busan': '#c26a00' };
+let RT, roadName = '', tMin = 40, late = 30;
+function setRoute(pts, name) {
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + kmTo(pts[i - 1], pts[i]));
+  RT = { pts, cum, total: cum.at(-1) }; roadName = name;
+  const n = Math.max(2, Math.ceil(RT.total / 2)); RT.s = [];
+  for (let i = 0; i <= n; i++) { const km = RT.total * i / n, p = atKm(km); RT.s.push({ ...p, km, e: nearest(p) }); }
+  RT.sw = [];
+  for (let i = 1; i < RT.s.length; i++) if (RT.s[i].e !== RT.s[i - 1].e) {
+    let a = RT.s[i - 1].km, b = RT.s[i].km; const from = RT.s[i - 1].e;
+    for (let k = 0; k < 20; k++) { const m = (a + b) / 2; if (nearest(atKm(m)) === from) a = m; else b = m; }
+    RT.sw.push({ km: b, from, to: RT.s[i].e, ...atKm(b) });
+  }
+}
+function atKm(km) {
+  const { pts, cum } = RT; let i = 1, hi = cum.length - 1; while (i < hi) { const m = (i + hi) >> 1; if (cum[m] < km) i = m + 1; else hi = m; }
+  const f = Math.min(1, Math.max(0, (km - cum[i - 1]) / (cum[i] - cum[i - 1] || 1)));
+  return { lat: pts[i - 1].lat + f * (pts[i].lat - pts[i - 1].lat), lng: pts[i - 1].lng + f * (pts[i].lng - pts[i - 1].lng) };
+}
+// 서버가 lateMin 분 전 위치로 Edge 를 고를 때 더 먼 Edge 를 받는 경로 비율
+const lagEdge = (km, m) => nearest(atKm(Math.max(0, km - m / 60 * SPEED)));
+const wrongShare = m => { let w = 0; const n = 6000; for (let i = 0; i < n; i++) { const km = RT.total * (i + .5) / n; if (nearest(atKm(km)) !== lagEdge(km, m)) w++; } return w / n; };
+function onRoute() {
+  const out = [];
+  for (const g of G) {
+    const f = g.first; if (isNaN(f.lat) || !f.asg) continue;
+    let best = null; for (const p of RT.s) { const d = kmTo(f, p); if (!best || d < best.d) best = { d, km: p.km }; }
+    if (best.d > NEAR_KM) continue;
+    const hold = RT.sw.some(w => Math.abs(w.km - best.km) <= holdKm()), want = nearest(f);
+    out.push({ g, f, km: best.km, want, st: hold ? 'hold' : f.asg === want ? 'ok' : 'bad' });
+  }
+  return out.sort((a, b) => ({ bad: 0, hold: 1, ok: 2 }[a.st] - { bad: 0, hold: 1, ok: 2 }[b.st]) || a.km - b.km);
+}
+// 응답 형식이 달라도 좌표 배열만 있으면 읽는다: [lng,lat], {lat,lng}, {x,y} 등
+function readRoute(j) {
+  const ok = (a, b) => a >= 33 && a <= 39 && b >= 124 && b <= 132, runs = [];
+  const pt = v => { if (Array.isArray(v) && v.length >= 2 && typeof v[0] === 'number') return ok(v[1], v[0]) ? { lat: v[1], lng: v[0] } : ok(v[0], v[1]) ? { lat: v[0], lng: v[1] } : null;
+    if (v && typeof v === 'object' && !Array.isArray(v)) { const a = +(v.lat ?? v.latitude ?? v.y), b = +(v.lng ?? v.lon ?? v.longitude ?? v.x); return ok(a, b) ? { lat: a, lng: b } : null; } return null; };
+  (function walk(v) {
+    if (!v || typeof v !== 'object') return;
+    if (Array.isArray(v)) { const ps = v.map(pt); if (ps.length >= 2 && ps.every(Boolean)) { runs.push(ps); return; } }
+    Object.values(v).forEach(walk);
+  })(j);
+  if (!runs.length) return null;
+  const big = runs.reduce((a, b) => b.length > a.length ? b : a), all = runs.flat();
+  // 구간별로 나뉜 경로면 이어 붙이고, 중간이 끊기면(대안 경로가 섞인 경우) 가장 긴 하나만 쓴다
+  const joined = runs.every((x, i) => !i || kmTo(runs[i - 1].at(-1), x[0]) < 2) ? all : big;
+  return joined.filter((p, i) => !i || kmTo(joined[i - 1], p) > 0);
+}
+function drawRoute() {
+  M.clear(); const S = RT.s, km = Math.min(RT.total, tMin / 60 * SPEED), me = atKm(km);
+  for (let i = 1; i < S.length; i++) { const c = (S[i].km + S[i - 1].km) / 2; if (nearest(atKm(c)) !== lagEdge(c, late)) M.line(S[i - 1], S[i], { color: '#e9948c', w: 15, op: .75 }); }
+  for (let i = 1; i < S.length; i++) M.line(S[i - 1], S[i], { color: COLOR[S[i].e], w: 5 });
+  onRoute().forEach(o => M.circle({ lat: o.f.lat, lng: o.f.lng, r: 1900, color: COLOR[o.f.asg] || '#7b8894', stroke: o.st === 'bad' ? '#c8372d' : '#ffffff', op: 1, title: `${o.g.vid} · 배정 ${edgeName(o.f.asg)}`, click: () => openCar(o.g) }));
+  const pick = edge(lagEdge(km, late)); if (pick) M.line(me, pick, { color: pick.id === nearest(me) ? '#17212b' : '#c8372d', w: 3, dash: true });
+  RT.sw.forEach((w, i) => M.label(w, (i + 1) + '번 전환', 'rt'));
+  EDGES.forEach(e => M.label(e, e.name + ' Edge', 'lt')); M.circle({ ...me, r: 4200, color: '#17212b', op: 1 }); M.label(me, '차량', 'car rt');
+  $('legend').innerHTML = `<b>경로 색: 가장 가까운 Edge</b><div class="lg">${EDGES.map(e => `<span><i style="background:${COLOR[e.id]}"></i>${e.name}</span>`).join('')}<span><i style="background:#e9948c"></i>더 먼 Edge를 받는 구간</span></div><div class="muted" style="margin-top:4px">원은 실제 배정 기록, 점선은 지금 서버가 고를 Edge입니다.</div>`;
+}
+const hm = m => { m = Math.round(m); return m >= 60 ? Math.floor(m / 60) + '시간 ' + (m % 60) + '분' : m + '분'; };
+function nowBox() {
+  const km = Math.min(RT.total, tMin / 60 * SPEED), want = nearest(atKm(km)), pick = lagEdge(km, late);
+  $('tOut').textContent = hm(tMin) + ' · ' + Math.round(km) + 'km'; $('lOut').textContent = late + '분';
+  $('now').innerHTML = `<div class="kv"><span>지금 가장 가까운 Edge</span><b>${edgeName(want)}</b></div><div class="kv"><span>서버가 고를 Edge</span><b>${edgeName(pick)} <span class="tag ${want === pick ? 'ok' : 'bad'}">${want === pick ? '일치' : '더 먼 Edge'}</span></b></div><p style="margin-top:12px">위치가 계속 ${late}분 늦는다면 경로의 <b>${Math.round(wrongShare(late) * 100)}%</b>에서 더 먼 Edge를 받습니다.</p>`;
+}
+function panelRoute() {
+  const R = onRoute(), n = k => R.filter(o => o.st === k).length, T = { ok: ['일치', 'ok'], bad: ['불일치', 'bad'], hold: ['판정 보류', 'mid'] };
+  return `<h2>서울에서 부산까지 가면 Edge가 ${RT.sw.length}번 바뀌어야 합니다</h2><p class="muted">${esc(roadName)} · 시속 ${SPEED}km</p>
+  <div class="nums"><div><b>${Math.round(RT.total)}km</b><span>경로 길이</span></div><div><b>${hm(RT.total / SPEED * 60)}</b><span>이동 시간</span></div><div><b>${RT.sw.length}번</b><span>Edge 전환</span></div></div>
+  <label class="sl"><span>출발 후 시간 <b id="tOut"></b></span><input type="range" id="tIn" min="0" max="${Math.ceil(RT.total / SPEED * 60)}" value="${tMin}"></label>
+  <label class="sl"><span>서버가 아는 위치가 늦은 정도 <b id="lOut"></b></span><input type="range" id="lIn" min="0" max="30" value="${late}"></label>
+  <div id="now" style="margin-top:8px"></div>
+  <p class="muted" style="margin-top:6px">30분은 서버가 위치를 믿는 최대 시간입니다 (server #121).</p>
+  <h3>Edge가 바뀌어야 하는 지점</h3><table><tr><th>지점</th><th>전환</th><th class="r">출발 후</th></tr>${RT.sw.map((w, i) => `<tr><td>${i + 1}번</td><td>${edgeName(w.from)} → ${edgeName(w.to)}</td><td class="r">${Math.round(w.km)}km · ${hm(w.km / SPEED * 60)}</td></tr>`).join('')}</table>
+  <h3>실제 배정 기록과 비교</h3>${R.length ? `<p>경로 위에서 받은 업데이트 <b>${R.length}건</b> 중 일치 <b>${n('ok')}</b>, 불일치 <b>${n('bad')}</b>, 판정 보류 <b>${n('hold')}</b></p><table style="margin-top:8px"><tr><th>차량</th><th>예상</th><th>실제</th><th class="r">판정</th></tr>${R.slice(0, 8).map(o => `<tr class="go" tabindex="0" data-k="${esc(o.g.vid + '|' + o.g.cid)}"><td>${esc(o.g.vid)}</td><td>${edgeName(o.want)}</td><td>${esc(edgeName(o.f.asg))}</td><td class="r"><span class="tag ${T[o.st][1]}">${T[o.st][0]}</span></td></tr>`).join('')}</table>` : '<p>경로 위에서 받은 업데이트 기록이 없습니다. 차량을 route 모드로 띄운 뒤 업데이트해야 합니다.</p>'}
+  <p class="note">차량 속도 ${carSpeed}km/h, 수집 간격 10분이면 그사이 최대 ${holdKm()}km를 움직입니다. 전환 지점에서 ${holdKm()}km 안의 기록은 판정하지 않습니다. 가까운 Edge가 멈춰 있었다면 불일치가 정상일 수 있습니다.</p>
+  <div class="row" style="justify-content:flex-start"><button id="routoRoad"${ROUTO_KEY ? '' : ' disabled'}>루토로 실제 도로 불러오기</button><button id="roadBtn">도로 경로 파일 열기</button>${RT.road ? '<button id="roadOff">직선 경로로</button>' : ''}</div>
+  <p class="muted" style="margin-top:8px">직선을 실제 도로로 바꿔 Edge 전환 지점을 다시 계산합니다.${ROUTO_KEY ? '' : ' 루토 버튼은 지도 키를 넣으면 켜집니다.'}</p>`;
+}
+function bindRoute() {
+  nowBox(); let q = 0; const redraw = () => { nowBox(); if (!q) q = requestAnimationFrame(() => { q = 0; if (view === 'route') drawRoute(); }); };
+  $('tIn').oninput = e => { tMin = +e.target.value; redraw(); }; $('lIn').oninput = e => { late = +e.target.value; redraw(); };
+  $('roadBtn').onclick = () => $('routeFile').click();
+  $('routoRoad').onclick = async e => {
+    e.target.disabled = true; e.target.textContent = '불러오는 중';
+    try { setRoute(await routoRoad(STRAIGHT[0], STRAIGHT.at(-1)), '루토 최소시간 경로 (실제 도로)'); RT.road = true; tMin = Math.min(tMin, Math.ceil(RT.total / SPEED * 60)); }
+    catch (x) { alert(x.message); }
+    if (view === 'route') render(true);
+  };
+  if ($('roadOff')) $('roadOff').onclick = () => { setRoute(STRAIGHT, '직선 경로 (차량 route 모드와 같음)'); render(true); };
+}
+function sample() {
+  let s = 20261218; const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const C = [[37.45, 127.0, 70], [36.45, 127.35, 45], [35.75, 128.6, 45], [35.35, 128.85, 60], [35.2, 127.05, 35], [37.5, 128.2, 20]];
+  const km = (a, b, e) => Math.hypot((a - e.lat) * 111, (b - e.lng) * 90), out = [], base = Date.parse('2026-12-17T05:00:00Z');
+  let n = 1;
+  for (const [la, ln, c] of C) for (let i = 0; i < c; i++) {
+    const lat = la + (rnd() - .5) * .75, lng = ln + (rnd() - .5) * .75, vid = 'demo-' + String(n++).padStart(4, '0');
+    const order = [...EDGES].sort((a, b) => km(lat, lng, a) - km(lat, lng, b));
+    let t = base + rnd() * 50 * 60e3;
+    for (let k = 0; k < 3; k++) {
+      const near = order[0], busan = near.id === 'edge-busan', moved = busan && rnd() < .55;
+      const fail = rnd() < (busan && !moved ? .42 : .05), iso = new Date(Math.round(t)).toISOString();
+      out.push({ record_type: 'vehicle_status', external_id: vid, model: 'ORBIT-S', campaign_id: '예시', result: fail ? 'FAILED' : 'SUCCEEDED', failure_reason: fail ? 'DOWNLOAD_FAILED' : '', latitude: lat, longitude: lng, location_updated_at: iso, finished_at: iso, assigned_edge_id: near.id, downloaded_edge_id: moved ? order[1].id : near.id, current_version: fail ? '1.1.0' : '1.2.0' });
+      if (!fail) break; t += (6 + rnd() * 12) * 60e3;
+    }
+  }
+  // 같은 차량이 하루 전 다른 곳에서 받은 이전 캠페인
+  for (const v of [...new Set(out.map(o => o.external_id))].filter((_, i) => i % 5 === 0)) {
+    const [la, ln] = C[Math.floor(rnd() * C.length)], lat = la + (rnd() - .5) * .6, lng = ln + (rnd() - .5) * .6;
+    const e = [...EDGES].sort((a, b) => km(lat, lng, a) - km(lat, lng, b))[0].id, iso = new Date(Math.round(base - 24 * 3600e3 + rnd() * 3600e3)).toISOString();
+    out.push({ record_type: 'vehicle_status', external_id: v, model: 'ORBIT-S', campaign_id: '예시(이전)', result: 'SUCCEEDED', failure_reason: '', latitude: lat, longitude: lng, location_updated_at: iso, finished_at: iso, assigned_edge_id: e, downloaded_edge_id: e, current_version: '1.1.0' });
+  }
+  for (let i = 0; i < 40; i++) {
+    const s0 = rnd() * .7 * RT.total;
+    [0, 60].forEach((min, k) => {
+      const p = atKm(Math.min(RT.total, s0 + min / 60 * SPEED)), iso = new Date(Math.round(base + (90 + min) * 60e3 + rnd() * 60e3)).toISOString();
+      const e = i === 7 && k ? nearest(atKm(s0)) : nearest(p);
+      out.push({ record_type: 'vehicle_status', external_id: 'demo-route-' + String(i + 1).padStart(2, '0'), model: 'ORBIT-S', campaign_id: '예시(경로 ' + (k + 1) + '차)', result: 'SUCCEEDED', failure_reason: '', latitude: p.lat, longitude: p.lng, location_updated_at: iso, finished_at: iso, assigned_edge_id: e, downloaded_edge_id: e, current_version: '1.' + (2 + k) + '.0' });
+    });
+  }
+  // 예시: 경로 차량의 10분 간격 위치 (업데이트 결과 없음)
+  for (const r of out.filter(o => o.campaign_id === '예시(경로 1차)')) {
+    const t0 = Date.parse(r.finished_at); let near = RT.s[0]; for (const p of RT.s) if (kmTo({ lat: r.latitude, lng: r.longitude }, p) < kmTo({ lat: r.latitude, lng: r.longitude }, near)) near = p;
+    for (let m = 10; m < 60; m += 10) { const p = atKm(Math.min(RT.total, near.km + m / 60 * SPEED)); out.push({ record_type: 'vehicle_status', external_id: r.external_id, latitude: p.lat, longitude: p.lng, location_updated_at: new Date(t0 + m * 60e3).toISOString() }); }
+  }
+  [['PROMOTED', 2, 24, 1, 12], ['PROMOTED', 3, 61, 5, 31], ['PAUSED', 3, 88, 27, 46]].forEach(([a, st, ok, no, min]) => out.push({ record_type: 'campaign_change', campaign_id: '예시', campaign_name: '예시 캠페인', rollout_current_stage: st, last_change_action: a, last_change_trigger: 'AUTO', last_changed_at: new Date(base + min * 60e3).toISOString(), last_change_success_count: ok, last_change_failure_count: no }));
+  return out;
+}
+
+/* ---------- 지도: 루토와 대체 지도를 같은 함수로 부른다 ---------- */
+function leafletMap() {
+  const m = L.map('map').setView([36.2, 127.9], 7), g = L.layerGroup().addTo(m);
+  const base = L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png' + (CARTO_KEY ? '?key=' + encodeURIComponent(CARTO_KEY) : ''), { maxZoom: 18, attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(m);
+  base.once('tileerror', () => { m.removeLayer(base); L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution: 'Tiles &copy; Esri' }).addTo(m); });
+  return {
+    clear: () => g.clearLayers(),
+    circle(o) { const c = L.circle([o.lat, o.lng], { radius: o.r, color: o.stroke || '#fff', weight: 1.5, fillColor: o.color, fillOpacity: o.op ?? .75 }).addTo(g); if (o.title) c.bindTooltip(esc(o.title)); if (o.click) c.on('click', o.click); },
+    line(a, b, o) { L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: o.color, weight: o.w, opacity: o.op ?? 1, dashArray: o.dash ? '6 8' : null }).addTo(g); },
+    label(p, text, cls) { L.marker([p.lat, p.lng], { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="mk ${cls || ''}">${esc(text)}</div>` }) }).addTo(g); },
+    fit(ps) { if (ps.length) m.fitBounds(ps.map(p => [p.lat, p.lng]), { padding: [70, 70], maxZoom: 11 }); },
+  };
+}
+function routoMap() {
+  const R = routo.maps, m = new R.Map('map', { center: { lat: 36.2, lng: 127.9 }, zoom: 7, minZoom: 7, maxZoom: 19 }); let items = [], areas = [];
+  const add = x => { items.push(x); return x; };
+  return {
+    clear() { items.forEach(x => x.setMap(null)); items = []; this.noArea(); },
+    noArea() { areas.forEach(x => x.setMap(null)); areas = []; },
+    circle(o) { const c = add(new R.Circle({ map: m, center: { lat: o.lat, lng: o.lng }, radius: o.r, fillColor: o.color, fillOpacity: o.op ?? .75, strokeColor: o.stroke || '#ffffff', strokeOpacity: 1, strokeWeight: 1.5, clickable: !!o.click })); if (o.click) c.addListener('click', o.click); },
+    line(a, b, o) {
+      const seg = (p, q) => add(new R.Polyline({ map: m, path: [p, q], strokeColor: o.color, strokeWeight: o.w, strokeOpacity: o.op ?? 1 }));
+      const P = t => ({ lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t });
+      // 문서에 점선 옵션이 없어 짧은 선으로 나눠 그린다
+      if (o.dash) for (let i = 0; i < 12; i++) seg(P(i / 12), P((i + .55) / 12)); else seg(P(0), P(1));
+    },
+    label(p, text) { add(new R.Marker({ map: m, position: { lat: p.lat, lng: p.lng }, title: text, label: { text, color: '#17212b', fontSize: '13px', fontWeight: 'bold' } })); },
+    fit(ps) { if (!ps.length) return; const b = new R.LatLngBounds(); ps.forEach(p => b.extend(new R.LatLng(p.lat, p.lng))); m.fitBounds(b, [70, 70, 70, 70]); },
+    // 루토 구역 검색: 차량이 있는 읍면동 이름과 경계
+    async district(p, still) {
+      const u = new URL('https://api.routo.com/v1/district');
+      u.search = new URLSearchParams({ latlng: p.lat + ',' + p.lng, kind: 'gemd', option: 'shape', key: ROUTO_KEY });
+      const res = await fetch(u); if (!res.ok) throw new Error('HTTP ' + res.status);
+      const d = await res.json(); if (!still()) return '';
+      const rings = []; const walk = x => { if (!Array.isArray(x)) return; if (Array.isArray(x[0]) && typeof x[0][0] === 'number') rings.push(x); else x.forEach(walk); };
+      walk(d.geometry?.coordinates);
+      rings.forEach(r => areas.push(new R.Polyline({ map: m, path: r.map(c => ({ lat: c[1], lng: c[0] })), strokeColor: '#17212b', strokeWeight: 2, strokeOpacity: .8 })));
+      return [d.state, d.city, d.town].filter(Boolean).join(' ');
+    },
+  };
+}
+
+// 루토 경로 탐색 (v1/directions/basic). 결과는 화면에만 쓰고 저장하지 않는다
+async function routoRoad(a, b) {
+  const P = (p, name) => ({ XPos: p.lng, YPos: p.lat, Name: name }); let res;
+  const body = { RPOption: [{ RouteOption: 0, RoadOption: 0, FeeOption: 0 }], CarType: 1, StartPoint: P(a, '출발지'), GoalPoint: P(b, '도착지'), CoordType: 2 };
+  try { res = await fetch('https://api.routo.com/v1/directions/basic?key=' + encodeURIComponent(ROUTO_KEY), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) }); }
+  catch { throw new Error('루토에 연결하지 못했습니다. 네트워크와 키의 허용 주소를 확인하세요.'); }
+  if (!res.ok) throw new Error(res.status === 401 ? '루토 키 인증에 실패했습니다 (401).' : '루토 경로 탐색 실패 (HTTP ' + res.status + ').');
+  const list = (await res.json())?.[0]?.PosList, pts = Array.isArray(list) ? list.slice().sort((x, y) => x.index - y.index).map(p => ({ lat: +p.Y, lng: +p.X })) : [];
+  if (pts.length < 2 || !pts.every(p => p.lat > 32 && p.lat < 40 && p.lng > 123 && p.lng < 133)) throw new Error('루토 응답에서 경로를 읽지 못했습니다.');
+  return pts;
+}
+
+/* ---------- 화면 ---------- */
+let all = [], CH = [], G = [], view = 'area', car = null, M, isRouto = false, demo = true, seq = 0;
+const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '-';
+const tone = r => r >= .3 ? '#a3241b' : r >= .15 ? '#dd6b4d' : r >= .05 ? '#f2b79f' : '#8fb8ea';
+const firstFail = g => g.first.res === 'FAIL';
+const kmTo = (a, e) => { const R = Math.PI / 180, x = Math.sin((e.lat - a.lat) * R / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(e.lat * R) * Math.sin((e.lng - a.lng) * R / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+const avgKm = l => { const d = l.filter(g => !isNaN(g.first.lat) && edge(g.first.asg)).map(g => kmTo(g.first, edge(g.first.asg))); return d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) + 'km' : '-'; };
+function tally(list) { return { n: list.length, f: list.filter(firstFail).length, done: list.filter(g => g.tries.some(t => t.res === 'OK')).length, mv: list.filter(g => g.moved).length, tries: list.reduce((s, g) => s + g.tries.length, 0) }; }
+function by(list, key) { const m = new Map(); for (const g of list) { const k = key(g); if (!k) continue; if (!m.has(k)) m.set(k, []); m.get(k).push(g); } return [...m].map(([k, l]) => ({ k, l, ...tally(l) })); }
+const located = () => G.filter(g => !isNaN(g.first.lat));
+const cells = () => by(located(), g => Math.floor(g.first.lat / CELL) + '_' + Math.floor(g.first.lng / CELL));
+function decide(z) { if (z.n < MIN_ZONE) return ['표본 부족', '']; const r = z.f / z.n; return r >= HOLD ? ['원인 확인 먼저', 'bad'] : r >= SMALL ? ['소량부터', 'mid'] : ['먼저 배포 후보', 'ok']; }
+
+function drawArea() {
+  M.clear();
+  for (const c of cells()) {
+    const [a, b] = c.k.split('_').map(Number), small = c.n < MIN_CELL;
+    M.circle({ lat: (a + .5) * CELL, lng: (b + .5) * CELL, r: 6500 + Math.min(1, Math.sqrt(c.n / 40)) * 7500, color: small ? '#aeb8c1' : tone(c.f / c.n), op: small ? .45 : .8, title: `${c.n}건 · 첫 시도 실패 ${c.f}건`, click: () => { const g = [...c.l].sort((x, y) => y.moved - x.moved || firstFail(y) - firstFail(x))[0]; openCar(g); } });
+  }
+  EDGES.forEach(e => M.label(e, e.name + ' Edge'));
+  $('legend').innerHTML = `<b>첫 시도 실패율</b><div class="lg"><span><i style="background:#8fb8ea"></i>5% 미만</span><span><i style="background:#f2b79f"></i>5~15%</span><span><i style="background:#dd6b4d"></i>15~30%</span><span><i style="background:#a3241b"></i>30% 이상</span><span><i style="background:#aeb8c1"></i>${MIN_CELL}건 미만</span></div>`;
+}
+// 고른 업데이트 앞뒤 1시간의 위치를 시간순으로 잇는다. 수집 시점 사이는 직선이라 실제 길이 아니다
+function track(vid, fin) {
+  const seen = new Set();
+  return (POS.get(vid) || []).filter(p => !isNaN(p.at) && Math.abs(p.at - fin) <= 3600e3 && !seen.has(p.at) && seen.add(p.at)).sort((a, b) => a.at - b.at);
+}
+function drawCar() {
+  M.clear(); const g = car, t = g && (g.tries.find(x => x.moved) || g.last), me = t && !isNaN(t.lat) ? t : null;
+  if (!me) { EDGES.forEach(e => M.label(e, e.name + ' Edge')); $('legend').innerHTML = '위치 기록이 없는 차량입니다.'; return; }
+  const got = edge(t.got), asg = edge(t.asg);
+  if (t.moved && asg) M.line(me, asg, { color: '#c8372d', w: 3, dash: true });
+  if (got) M.line(me, got, { color: t.res === 'OK' ? '#1769e0' : '#c8372d', w: 5 });
+  EDGES.forEach(e => M.label(e, e.name + ' Edge', t.moved && e === asg ? 'off' : ''));
+  const tr = track(g.vid, me.fin);
+  for (let i = 1; i < tr.length; i++) M.line(tr[i - 1], tr[i], { color: COLOR[nearest(tr[i])], w: 4, op: .55 });
+  tr.forEach(p => M.circle({ lat: p.lat, lng: p.lng, r: 1500, color: COLOR[nearest(p)], op: 1, title: kst(p.at) + ' · 가까운 Edge ' + edgeName(nearest(p)) }));
+  const H = history(g.vid), at = H.findIndex(h => h.cid === g.cid);
+  H.forEach((h, i) => { if (i === at || isNaN(h.first.lat)) return; const e = edge(h.first.asg); if (e) M.line(h.first, e, { color: '#7b8894', w: 2 }); M.label(h.first, (i + 1) + '번째 업데이트'); });
+  M.label(me, H.length > 1 ? (at + 1) + '번째 업데이트 (선택)' : '차량', 'car');
+  $('legend').innerHTML = `<div class="lg" style="margin:0"><span><i class="ln"></i>파일을 받은 Edge</span><span><i class="ln" style="border-top:3px dashed #c8372d"></i>배정됐지만 쓰지 않은 Edge</span><span><i class="ln" style="border-top:2px solid #7b8894"></i>다른 업데이트 때 배정된 Edge</span></div>${tr.length > 1 ? `<div style="margin-top:4px"><b>지나온 길</b>: 점을 이은 선, 색은 그때 가장 가까운 Edge</div><div class="lg">${EDGES.map(e => `<span><i style="background:${COLOR[e.id]}"></i>${e.name}</span>`).join('')}</div>` : ''}<div class="muted" style="margin-top:4px">앞뒤 1시간의 수집 위치를 직선으로 이었습니다. 실제 도로가 아닙니다.</div>`;
+}
+function panelArea() {
+  const T = tally(G), z = by(G, g => g.first.zone).sort((a, b) => b.f / b.n - a.f / a.n), w = z.find(x => x.n >= MIN_ZONE), off = G.length - located().length;
+  return `<h2>${w && w.f ? `${esc(w.k)}에서 첫 시도 실패가 가장 많습니다` : '지역별로 뚜렷한 실패가 없습니다'}</h2>
+  <p class="muted">지도의 원을 누르면 그 지역의 차량을 볼 수 있습니다.</p>
+  <div class="nums"><div><b>${T.n.toLocaleString()}</b><span>차량별 업데이트 건</span></div><div><b>${pct(T.n - T.f, T.n)}</b><span>첫 시도 성공</span></div><div><b>${pct(T.done, T.n)}</b><span>재시도 포함 성공</span></div></div>
+  <h3>권역별</h3><table><tr><th>권역</th><th class="r">건수</th><th class="r">평균 거리</th><th class="r">첫 시도 실패</th><th class="r">Edge 우회</th></tr>${z.map(x => `<tr><td>${esc(x.k)}</td><td class="r">${x.n}</td><td class="r">${avgKm(x.l)}</td><td class="r">${pct(x.f, x.n)}</td><td class="r">${x.mv}건</td></tr>`).join('')}</table>
+  <p class="note">거리는 배정된 Edge까지의 직선거리이고, 권역은 위경도로 나눈 대략적인 구분입니다. 위치는 수집 시점의 값이라 실제 다운로드 위치와 다를 수 있습니다.${off ? ` 위치가 없는 ${off}건은 지도에서 뺐습니다.` : ''}</p>`;
+}
+function panelCar() {
+  const pick = [...G].sort((a, b) => b.moved - a.moved || b.tries.length - a.tries.length).slice(0, 30);
+  if (!car) return '<h2>차량을 고르세요</h2>';
+  const t = car.tries.find(x => x.moved) || car.last, ok = car.last.res === 'OK';
+  const head = !ok ? '업데이트에 실패했습니다' : t.moved ? `${esc(edgeName(t.asg))} 대신 ${esc(edgeName(t.got))}에서 받았습니다` : car.tries.length > 1 ? `${car.tries.length}번째 시도에 성공했습니다` : '한 번에 업데이트했습니다';
+  return `<h2>${head}</h2><p class="muted">${esc(car.vid)}${car.model ? ' · ' + esc(car.model) : ''}</p>
+  <div style="margin-top:14px"><div class="kv"><span>결과</span><b><span class="tag ${ok ? 'ok' : 'bad'}">${ok ? '성공' : '실패'}</span></b></div>
+  <div class="kv"><span>배정된 Edge</span><b>${esc(edgeName(t.asg))}</b></div><div class="kv"><span>파일을 받은 Edge</span><b>${esc(edgeName(t.got))}</b></div>
+  <div class="kv"><span>Edge까지 직선거리</span><b>${!isNaN(t.lat) && edge(t.got) ? Math.round(kmTo(t, edge(t.got))) + 'km' : '-'}</b></div>
+  <div class="kv"><span>${isRouto ? '행정구역 (루토)' : '권역'}</span><b id="dist">${esc(t.zone || '위치 없음')}</b></div></div>
+  <h3>시도 기록</h3><table><tr><th>시각</th><th>받은 Edge</th><th>결과</th></tr>${car.tries.map(x => `<tr><td>${kst(x.fin)}</td><td>${esc(edgeName(x.got))}</td><td><span class="tag ${x.res === 'OK' ? 'ok' : 'bad'}">${x.res === 'OK' ? '성공' : '실패'}</span> <span class="muted">${esc(x.reason)}</span></td></tr>`).join('')}</table>
+  ${(H => H.length > 1 ? `<h3>이동하면서 받은 업데이트</h3><table><tr><th>순서</th><th>시각</th><th>위치</th><th>배정 Edge</th></tr>${H.map((h, i) => `<tr><td>${i + 1}</td><td>${kst(h.first.fin)}</td><td>${esc(h.first.zone || '-')}</td><td>${esc(edgeName(h.first.asg))}</td></tr>`).join('')}</table>` : '')(history(car.vid))}
+  <h3>다른 차량</h3><table>${pick.map(g => `<tr class="go" tabindex="0" data-k="${esc(g.vid + '|' + g.cid)}"><td>${esc(g.vid)}</td><td class="muted">${g.moved ? 'Edge 우회' : g.tries.length > 1 ? '재시도' : ''}</td><td class="r">시도 ${g.tries.length}회</td></tr>`).join('')}</table>`;
+}
+// ── 부하 시험 1218-2-FiveModels1: 확인한 값만 적는다 ──
+const FLOW = [['edge-seoul', 437, 290, 333], ['edge-daejeon', 578, 731, 586], ['edge-busan', 423, 258, 310]];   // Athena: 배정 Edge → 받은 Edge(서울, 대전, 부산)
+const flowSum = r => r[1] + r[2] + r[3], flowSame = (r, i) => r[i + 1];
+const CAUSE = [['받는 도중 연결이 끊김', 1321], ['프록시가 502로 응답', 418], ['받다가 멈춰 시간 초과', 214], ['요청 실패', 65]];
+const WAVE = [['#64~67', '간격 2~4분', 1600, 1600], ['#68~97', '간격 2분, 보통 8개 겹침', 11991, 1097], ['#98~113', '앞 캠페인이 끝난 뒤', 6400, 6400]];
+const TESTS = [['12/7', '2,500대 · 1MB', '2,250대 모두 성공', '서버 5xx 최대 9.4%, DB 연결 풀'], ['12/9', '약 2,500대 · 10MB', '449대 성공', '체크인 1회에 DB 왕복 17회'], ['12/9', '2,500대 · 50MB', '100대 성공', 'CDN 노드 패킷 처리가 CPU 하나에 집중'], ['12/14', '2,500대 · 10·20·30MB 단계', '성공 2,989 · 실패 6,072', 'Edge 옛 캐시, Edge 메모리 한도'], ['12/18', '2,000대 · 20MB 일정 부하', '캠페인 16개 모두 400대 성공', '캠페인 시작 때 CDN 노드 포화']];
+function drawLoad() {
+  M.clear();
+  for (const r of FLOW) EDGES.forEach((to, i) => {
+    const from = edge(r[0]); if (from === to) return;
+    // 오가는 두 선이 겹치지 않게 진행 방향의 오른쪽으로 민다
+    const dy = to.lat - from.lat, dx = to.lng - from.lng, len = Math.hypot(dx, dy), o = .13, off = p => ({ lat: p.lat - dx / len * o, lng: p.lng + dy / len * o });
+    const a = off(from), b = off(to), at = t => ({ lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t });
+    M.line(a, b, { color: COLOR[r[0]], w: 2 + r[i + 1] / 60, op: .6 }); M.label(at(r[0] === 'edge-seoul' && i === 2 ? .62 : .36), from.name + '→' + to.name + ' ' + r[i + 1]);
+  });
+  EDGES.forEach((e, i) => { M.circle({ lat: e.lat, lng: e.lng, r: 9000, color: COLOR[e.id], op: 1 }); M.label({ lat: e.lat + (i ? -.2 : .2), lng: e.lng }, e.name + ' Edge · 그대로 ' + FLOW[i][i + 1], 'car'); });
+  $('legend').innerHTML = '<b>배정된 Edge → 실제로 받은 Edge</b><div class="muted" style="margin-top:4px">선이 굵을수록 많습니다. 색은 배정된 Edge입니다. 차량이 움직인 길이 아니라 다운로드가 넘어간 방향입니다.</div>';
+}
+function panelLoad() {
+  const n = FLOW.reduce((a, r) => a + flowSum(r), 0), same = FLOW.reduce((a, r, i) => a + flowSame(r, i), 0), c = CAUSE.reduce((a, x) => a + x[1], 0), p1 = (a, b) => (a / b * 100).toFixed(1) + '%';
+  return `<h2>성공한 업데이트의 ${p1(n - same, n)}는 배정과 다른 Edge에서 받았습니다</h2><p class="muted">1218-2-FiveModels1 · 2,000대 · roam 300km/h · 수집된 성공 기록 기준</p>
+  <div class="nums"><div><b>${n.toLocaleString()}</b><span>수집된 성공</span></div><div><b>${same.toLocaleString()}</b><span>배정대로 받음</span></div><div><b>${(n - same).toLocaleString()}</b><span>다른 Edge로 우회</span></div></div>
+  <h3>배정된 Edge별</h3><table><tr><th>배정</th><th class="r">건수</th><th class="r">그대로</th><th class="r">우회</th></tr>${FLOW.map((r, i) => `<tr><td>${edgeName(r[0])}</td><td class="r">${flowSum(r).toLocaleString()}</td><td class="r">${pct(flowSame(r, i), flowSum(r))}</td><td class="r">${pct(flowSum(r) - flowSame(r, i), flowSum(r))}</td></tr>`).join('')}</table>
+  <h3>이동이 아니라 우회라는 근거</h3><p>약 21분 간격으로 받은 Edge가 바뀐 비율은 <b>66%</b>입니다. 300km/h로 움직일 때 예상되는 값은 <b>약 20%</b>입니다.</p>
+  <h3>다른 Edge로 넘어간 이유</h3><table><tr><th>이유</th><th class="r">횟수</th><th class="r">비율</th></tr>${CAUSE.map(x => `<tr><td>${x[0]}</td><td class="r">${x[1].toLocaleString()}</td><td class="r">${pct(x[1], c)}</td></tr>`).join('')}</table><p class="muted" style="margin-top:6px">차량 20대 로그의 전환 ${c.toLocaleString()}회. 차량 수가 아닙니다.</p>
+  <h3>한 대의 실제 기록</h3><p>0031번 차, 13:47~13:49: <b>부산</b>(배정)에서 끊김 → <b>대전</b>에서 끊김 → <b>서울</b>에서 성공</p>
+  <h3>겹쳐서 배포한 캠페인은 9%만 성공했습니다</h3><table><tr><th>캠페인</th><th>시작 방식</th><th class="r">건수</th><th class="r">최종 성공</th></tr>${WAVE.map(w => `<tr><td>${w[0]}</td><td>${w[1]}</td><td class="r">${w[2].toLocaleString()}</td><td class="r"><span class="tag ${w[3] === w[2] ? 'ok' : 'bad'}">${pct(w[3], w[2])}</span></td></tr>`).join('')}</table>
+  <h3>Edge 자체의 문제였는가 (오후)</h3><div class="kv"><span>Edge 재시작 (12:30~13:50)</span><b>기록 없음</b></div><div class="kv"><span>Edge 5xx (13:20~13:50)</span><b>0.0%</b></div><div class="kv"><span>캐시 적중률 (13:20~13:50)</span><b>99.4%</b></div>
+  <p class="note">Edge 응답은 정상이어서 그 앞의 전송 구간이 유력합니다. 부하 시험에서 드러난 병목은 캠페인 시작 때의 CDN 노드 포화입니다. 둘이 같은 원인인지는 노드 지표로 더 확인해야 합니다.</p>
+  <h3>다음 배포 기준</h3><ol class="loop"><li>앞 캠페인이 끝난 뒤 다음 캠페인을 시작한다<span class="tag ok">근거 있음</span></li><li>캠페인 시작 때 차량을 나눠서 보낸다<span class="tag mid">시험 필요</span></li></ol>
+  <h3>부하 시험 이력</h3><table><tr><th>날짜</th><th>조건 · 결과</th><th>드러난 병목</th></tr>${TESTS.map(t => `<tr><td>${t[0]}</td><td>${t[1]}<br><span class="muted">${t[2]}</span></td><td>${t[3]}</td></tr>`).join('')}</table><p class="muted" style="margin-top:6px">12/18은 오후 캠페인 16개의 결과입니다. 같은 날 새벽의 #64~97은 위 표에 있습니다.</p>`;
+}
+const REASON = { DOWNLOAD_FAILED: '다운로드 실패', HASH_MISMATCH: '파일 손상', SIGNATURE_INVALID: '서명 오류', DOWNGRADE_REJECTED: '낮은 버전 거부', INSTALL_FAILED: '설치 실패' };
+const ACT = { PROMOTED: ['다음 단계로 확대', 'ok'], PAUSED: ['중단', 'bad'], RESUMED: ['재개', 'mid'], DEACTIVATED: ['종료', ''] };
+function panelCheck() {
+  const tr = G.flatMap(g => g.tries), sw = tr.filter(t => t.moved), swOk = sw.filter(t => t.res === 'OK').length;
+  const c = $('camp').value, hv = handoffs().filter(h => !c || h.g.cid === c), hOk = hv.filter(h => h.ok).length;
+  const rs = new Map(); tr.filter(t => t.res === 'FAIL').forEach(t => rs.set(t.reason || '기록 없음', (rs.get(t.reason || '기록 없음') || 0) + 1));
+  const ch = CH.filter(x => !c || x.cid === c), fails = [...rs.values()].reduce((a, b) => a + b, 0);
+  return `<h2>만든 기능이 실제 기록에서 동작했는지 봅니다</h2>
+  <h3>1. Edge에 문제가 생기면 다른 Edge에서 받는가</h3>
+  <p>${sw.length ? `배정과 다른 Edge를 쓴 시도 <b>${sw.length}번</b> 중 <b>${swOk}번</b> 성공했습니다.` : '배정과 다른 Edge를 쓴 기록이 없습니다.'}</p><p class="muted">server #121, agent #45 #91</p>
+  <h3>2. 차가 이동하면 다음 업데이트 때 새 Edge를 배정하는가</h3>
+  <p>${hv.length ? `두 업데이트 사이에 가장 가까운 Edge가 바뀐 <b>${hv.length}번</b> 중 <b>${hOk}번</b>은 새로 가까워진 Edge를 배정받았습니다.` : '업데이트 사이에 가까운 Edge가 바뀐 차량이 없습니다.'}</p><p class="muted">server #104 #121. Edge는 이동 중이 아니라 업데이트를 받을 때 정해집니다.</p>
+  ${hv.length ? `<table style="margin-top:8px"><tr><th>차량</th><th>이동</th><th>배정</th></tr>${hv.slice(0, 6).map(h => `<tr class="go" tabindex="0" data-k="${esc(h.vid + '|' + h.g.cid)}"><td>${esc(h.vid)}</td><td>${esc(h.a.zone)} → ${esc(h.b.zone)}</td><td>${esc(edgeName(h.a.asg))} → ${esc(edgeName(h.b.asg))}</td></tr>`).join('')}</table>` : ''}
+  <h3>3. 실패가 많으면 배포를 스스로 멈추는가</h3>
+  ${ch.length ? `<table><tr><th>시각</th><th>결정</th><th class="r">성공 / 실패</th><th class="r">주체</th></tr>${ch.slice(0, 8).map(x => `<tr><td>${kst(x.at)}</td><td><span class="tag ${(ACT[x.act] || ['', ''])[1]}">${esc((ACT[x.act] || [x.act])[0])}</span></td><td class="r">${isNaN(x.ok) ? '-' : x.ok + ' / ' + x.no}</td><td class="r">${x.by === 'AUTO' ? '자동' : '사람'}</td></tr>`).join('')}</table>` : '<p>카나리 변경 기록이 없습니다.</p>'}<p class="muted">server #200 #211</p>
+  <h3>실패한 이유</h3>${fails ? `<table><tr><th>이유</th><th class="r">횟수</th><th class="r">비율</th></tr>${[...rs].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<tr><td>${esc(REASON[k] || k)}</td><td class="r">${n}</td><td class="r">${pct(n, fails)}</td></tr>`).join('')}</table>` : '<p>실패 기록이 없습니다.</p>'}
+  <p class="note">위치는 수집 시점의 값이라 배정 순간과 다를 수 있습니다. 가까운 Edge가 멈춰 있었다면 다른 Edge를 배정하는 것이 정상입니다.</p>`;
+}
+function panelLoop() {
+  const T = tally(G), z = by(G, g => g.first.zone).sort((a, b) => a.f / a.n - b.f / b.n);
+  const x2 = by(G.filter(g => g.first.zone && g.first.asg), g => g.first.zone + '|' + g.first.asg).sort((a, b) => a.k.localeCompare(b.k, 'ko'));
+  const e = by(G, g => g.first.asg).sort((a, b) => b.f / b.n - a.f / a.n);
+  return `<h2>이번 결과로 다음 배포 순서를 검토합니다</h2>
+  <h3>데이터가 도는 순서</h3><ol class="loop"><li>배포하고 차량 결과를 받음<span class="tag ok">있음</span></li><li>AWS에 이력을 쌓음 (S3, Athena)<span class="tag ok">있음</span></li><li>지역·Edge별 실패를 분석함<span class="tag ok">이 화면</span></li><li class="no">사람이 다음 배포 지역을 정함<span class="tag">직접 입력</span></li></ol>
+  <h3>권역별 검토안</h3><table><tr><th>권역</th><th class="r">건수</th><th class="r">첫 시도 실패</th><th class="r">검토안</th></tr>${z.map(x => { const [l, c] = decide(x); return `<tr><td>${esc(x.k)}</td><td class="r">${x.n}</td><td class="r">${pct(x.f, x.n)}</td><td class="r"><span class="tag ${c}">${l}</span></td></tr>`; }).join('')}</table>
+  <h3>같은 지역에서 Edge에 따라 다른가</h3><table><tr><th>권역</th><th>배정된 Edge</th><th class="r">건수</th><th class="r">첫 시도 실패</th></tr>${x2.map(x => { const [a, b] = x.k.split('|'); return `<tr><td>${esc(a)}</td><td>${esc(edgeName(b))}</td><td class="r">${x.n}</td><td class="r">${x.n < MIN_ZONE ? '<span class="muted">표본 부족</span>' : pct(x.f, x.n)}</td></tr>`; }).join('')}</table>
+  <h3>배정된 Edge별</h3><p class="muted">실패한 차량은 파일을 받은 Edge가 비어 있어 배정된 Edge로 묶습니다.</p><table><tr><th>Edge</th><th class="r">건수</th><th class="r">첫 시도 실패</th><th class="r">우회</th></tr>${e.map(x => `<tr><td>${esc(edgeName(x.k))}</td><td class="r">${x.n}</td><td class="r">${pct(x.f, x.n)}</td><td class="r">${x.mv}건</td></tr>`).join('')}</table>
+  <div class="nums"><div><b>${T.tries - T.n}</b><span>추가 시도</span></div><div><b>${T.mv}</b><span>Edge 우회 건</span></div><div><b>${T.n - T.done}</b><span>끝내 실패</span></div></div>
+  <p class="note">기준: 첫 시도 실패율 ${HOLD * 100}% 이상은 원인 확인 먼저, ${SMALL * 100}% 이상은 소량부터, ${MIN_ZONE}건 미만은 판단하지 않습니다. 임의로 정한 예시 기준이며 배포에 자동으로 반영되지 않습니다.</p>`;
+}
+// ── 경로 최적화: route-opt/pipeline.py 가 쌓은 작업 요약. 업데이트 기록과는 다른 데이터라 탭과 CSV 를 나눈다 ──
+const SYNC_MB = 8, QPM = 60;
+// 2026-12-21 확인. [이 건수까지, 1,000건당 USD]. 첫 구간은 무료 한도. pipeline.py 의 PRICE 와 같은 값
+const SKU = {
+  single_vehicle_pro: { name: '차량 1대', tiers: [[5000, 0], [100000, 10], [500000, 4], [1000000, 2], [5000000, .8], [Infinity, .7]] },
+  fleet_enterprise: { name: '차량 2대 이상', tiers: [[1000, 0], [100000, 30], [500000, 14], [1000000, 6], [5000000, 2.4], [Infinity, 2.1]] },
+};
+const MODE = { sync: '바로 계산', lro_uri: '비동기 (GCS)', batch: '묶음 (GCS)' }, DIST = { google: 'Google 도로', matrix: '직접 만든 거리표', geodesic: '직선거리' };
+const OPT_NUM = ['payload_mb', 'shipment_count', 'peak_qpm', 'duration_sec', 'distance_km', 'skipped_count', 'center_lat', 'center_lng'];
+const usd = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function skuCost(sku, n) { let sum = 0, low = 0; for (const [high, per] of SKU[sku].tiers) { sum += Math.max(0, Math.min(n, high) - low) * per / 1000; low = high; } return sum; }
+let OPT = [], optDemo = true, optSel = 0, optX = 1;
+const isOpt = r => 'operation_id' in r && 'sku_tier' in r && 'shipment_count' in r;
+function loadOpt(rows, isDemo) {
+  const list = rows.filter(r => r.operation_id).map(r => { const o = { ...r }; for (const k of OPT_NUM) o[k] = r[k] === '' || r[k] == null ? NaN : Number(r[k]); return o; });
+  const bad = list.filter(r => !SKU[r.sku_tier] || isNaN(r.shipment_count));
+  if (!list.length || bad.length) { alert(list.length ? `요금 구분(sku_tier)이나 배송 건수(shipment_count)를 읽지 못한 행이 ${bad.length}개 있습니다.` : '최적화 작업이 있는 행을 찾지 못했습니다.'); return false; }
+  const month = list.map(r => String(r.dt).slice(0, 7)).sort().at(-1);
+  OPT = list.filter(r => String(r.dt).startsWith(month)).sort((a, b) => String(b.dt).localeCompare(String(a.dt))); OPT.month = month; OPT.drop = list.length - OPT.length;
+  optDemo = isDemo; optSel = 0; optX = 1; return true;
+}
+const optSample = () => [
+  ['ICN-MICHUHOL', 'commercial', 'multi_stop', 'demo-001', 'editor', 'lro_uri', 9.4, 'fleet_enterprise', 120, 2, 1840, 31.25, 0, 37.4636, 126.6502],
+  ['ICN-YEONSU', 'passenger', 'single_order', 'demo-002', 'editor', 'sync', 1.8, 'single_vehicle_pro', 35, 2, 920.5, 14.6, 0, 37.4101, 126.6783],
+  ['SEL-GANGNAM', 'commercial', 'batch_vrp', 'demo-003-1', 'editor', 'batch', 12.6, 'fleet_enterprise', 340, 1, 2410, 44.8, 3, 37.5172, 127.0473],
+  ['SEL-MAPO', 'commercial', 'batch_vrp', 'demo-003-2', 'editor', 'batch', 10.1, 'fleet_enterprise', 280, 1, 2205, 39.1, 0, 37.5663, 126.9018],
+].map(v => Object.fromEntries(['region_code', 'vehicle_type', 'route_mode', 'operation_id', 'auth_scope', 'execution_mode', 'payload_mb', 'sku_tier', 'shipment_count', 'peak_qpm', 'duration_sec', 'distance_km', 'skipped_count', 'center_lat', 'center_lng'].map((k, i) => [k, v[i]]).concat([['dt', '2026-12-21'], ['distance_source', 'geodesic']])));
+const optAt = r => ({ lat: r.center_lat, lng: r.center_lng }), optMapped = () => OPT.filter(r => !isNaN(r.center_lat) && !isNaN(r.center_lng));
+const inKorea = r => zoneOf(r.center_lat, r.center_lng) !== '영역 밖';
+// 작업 하나에서 확인할 점
+function optIssue(r) {
+  if (r.execution_mode === 'sync' && r.payload_mb > SYNC_MB) return `${SYNC_MB}MB를 넘는데 바로 계산으로 보냈습니다. 비동기로 바꾸세요.`;
+  if (r.auth_scope === 'viewer') return '조회 역할로 실행했다고 적혀 있습니다. 조회 역할은 계산을 실행할 수 없으니 기록을 확인하세요.';
+  if (r.distance_source === 'google' && inKorea(r)) return '한국은 Google 자동차 경로 지원 지역이 아닙니다. 거리와 시간을 믿지 마세요.';
+  if (r.skipped_count > 0) return `배송 ${r.skipped_count}건을 배정하지 못했습니다.`;
+  return '';
+}
+function drawOpt() {
+  M.clear(); const max = Math.max(...OPT.map(r => r.shipment_count), 1);
+  optMapped().forEach(r => { const i = OPT.indexOf(r), on = i === optSel; M.circle({ ...optAt(r), r: 700 + 1500 * Math.sqrt(r.shipment_count / max), color: optIssue(r) ? '#c26a00' : '#1769e0', stroke: on ? '#17212b' : '#ffffff', op: on ? .9 : .6, title: `${r.region_code} · 배송 ${r.shipment_count}건`, click: () => pickOpt(i) }); });
+  const r = OPT[optSel]; if (r && !isNaN(r.center_lat)) M.label(optAt(r), `${r.region_code} · ${r.shipment_count}건`, 'car rt');
+  $('legend').innerHTML = `<b>최적화 작업의 배송 지역</b><div class="lg"><span><i style="background:#1769e0"></i>정상</span><span><i style="background:#c26a00"></i>확인 필요</span></div><div class="muted" style="margin-top:4px">원이 클수록 배송이 많습니다. 위치는 배송지의 평균이고 차가 다닌 길이 아닙니다.</div>`;
+}
+const optSum = sku => OPT.filter(r => r.sku_tier === sku).reduce((a, r) => a + r.shipment_count, 0);
+const optTotal = () => Object.keys(SKU).reduce((a, k) => a + skuCost(k, optSum(k) * optX), 0);
+function optCostHtml() {
+  return Object.entries(SKU).map(([k, v]) => { const n = optSum(k) * optX, free = v.tiers[0][0]; return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between"><span>${v.name}</span><b>${usd(skuCost(k, n))}</b></div><div class="bar"><i class="${n > free ? 'over' : ''}" style="width:${Math.min(100, n / free * 100)}%"></i></div><div class="muted">배송 ${n.toLocaleString()}건 / 무료 ${free.toLocaleString()}건${n > free ? ` · ${(n - free).toLocaleString()}건 초과` : ''}</div></div>`; }).join('');
+}
+function panelOpt() {
+  const ship = OPT.reduce((a, r) => a + r.shipment_count, 0), q = Math.max(0, ...OPT.map(r => r.peak_qpm || 0)), cost = Object.keys(SKU).reduce((a, k) => a + skuCost(k, optSum(k)), 0), r = OPT[optSel], w = optIssue(r), n = OPT.filter(optIssue).length;
+  const val = (x, f) => isNaN(x) ? '기록 없음' : f(x);
+  return `<h2>${+OPT.month.slice(5)}월 예상 비용은 ${usd(cost)}입니다</h2><p class="muted">Google Route Optimization API · ${esc(OPT.month)} 작업 ${OPT.length}개${OPT.drop ? ` · 이전 달 ${OPT.drop}개 제외` : ''}</p>
+  <div class="nums"><div><b>${ship.toLocaleString()}</b><span>배송 건수</span></div><div><b>${q ? q + '/' + QPM : '-'}</b><span>1분 최대 요청</span></div><div><b>${n}</b><span>확인 필요</span></div></div>
+  <h3>작업</h3><table><tr><th>지역</th><th>방식</th><th class="r">크기</th><th class="r">배송</th></tr>${OPT.slice(0, 50).map((x, i) => `<tr class="go${i === optSel ? ' on' : ''}" tabindex="0" data-o="${i}"><td>${esc(x.region_code)}</td><td><span class="tag ${optIssue(x) ? 'mid' : ''}">${esc(MODE[x.execution_mode] || x.execution_mode)}</span></td><td class="r">${val(x.payload_mb, m => m.toFixed(1) + 'MB')}</td><td class="r">${x.shipment_count.toLocaleString()}</td></tr>`).join('')}</table>${OPT.length > 50 ? `<p class="muted" style="margin-top:6px">최근 50개만 표시합니다. 합계에는 모두 들어 있습니다.</p>` : ''}
+  <h3>고른 작업</h3>${w ? `<p style="margin-bottom:6px"><span class="tag mid">확인 필요</span> ${esc(w)}</p>` : ''}
+  <div class="kv"><span>작업 ID</span><b>${esc(r.operation_id)}</b></div><div class="kv"><span>실행 역할</span><b>${esc(r.auth_scope || '기록 없음')}</b></div><div class="kv"><span>차종 · 경로 방식</span><b>${esc(r.vehicle_type)} · ${esc(r.route_mode)}</b></div><div class="kv"><span>모든 차의 시간 합계</span><b>${val(r.duration_sec, x => hm(x / 60))}</b></div><div class="kv"><span>모든 차의 거리 합계</span><b>${val(r.distance_km, x => x.toFixed(1) + 'km')}</b></div><div class="kv"><span>거리 계산</span><b>${esc(DIST[r.distance_source] || '기록 없음')}</b></div>
+  <h3>비용과 무료 한도</h3><label class="sl" style="margin-top:0"><span>같은 양을 한 달에 돌리는 횟수 <b id="xOut">${optX}번</b></span><input type="range" id="xIn" min="1" max="31" value="${optX}"></label><div id="optCost">${optCostHtml()}</div><div class="kv"><span>합계</span><b id="optTot">${usd(optTotal())}</b></div>
+  <h3>권한 나누기</h3><table><tr><th>어디서</th><th>가진 권한</th></tr><tr><td>이 화면</td><td>지도 키만. Google 토큰과 AWS 키 없음</td></tr><tr><td>실행기</td><td>Google 계산 실행, S3 요청 읽기와 결과 쓰기</td></tr><tr><td>Athena 조회</td><td>요약 읽기만. 원본 요청은 못 읽음</td></tr></table>
+  <p class="note">${SYNC_MB}MB까지는 바로 계산하고, 넘으면 비동기로 보냅니다. 요금은 2026-12-21에 확인한 공개 가격이고 실제 청구액과 다를 수 있습니다. Google 자동차 경로는 아직 한국을 지원하지 않아, 국내 작업은 직선거리나 직접 만든 거리표로 계산합니다.</p>`;
+}
+function pickOpt(i) { const y = $('panel').scrollTop; optSel = i; render(); $('panel').scrollTop = y; }
+function bindOpt() {
+  $('panel').querySelectorAll('[data-o]').forEach(r => { r.onclick = () => pickOpt(+r.dataset.o); r.onkeydown = e => { if (e.key === 'Enter') { pickOpt(+r.dataset.o); $('panel').querySelector('tr.on').focus(); } }; });
+  $('xIn').oninput = e => { optX = +e.target.value; $('xOut').textContent = optX + '번'; $('optCost').innerHTML = optCostHtml(); $('optTot').textContent = usd(optTotal()); };
+}
+function render(fit) {
+  const id = ++seq;
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === view));
+  $('panel').innerHTML = view === 'route' ? panelRoute() : view === 'area' ? panelArea() : view === 'car' ? panelCar() : view === 'check' ? panelCheck() : view === 'load' ? panelLoad() : view === 'opt' ? panelOpt() : panelLoop();
+  $('camp').hidden = view === 'opt'; $('dataTag').hidden = view === 'opt' ? !optDemo : view !== 'load' && !demo; $('dataTag').textContent = view === 'load' ? '1218-2 시험 기록' : '예시 데이터'; $('dataTag').className = 'tag ' + (view === 'load' ? 'ok' : 'mid');
+  $('panel').scrollTop = 0;
+  if (view === 'route') { drawRoute(); bindRoute(); } else if (view === 'car') drawCar(); else if (view === 'load') drawLoad(); else if (view === 'opt') { drawOpt(); bindOpt(); } else drawArea();
+  $('panel').querySelectorAll('.go[data-k]').forEach(r => { const go = () => openCar(G.find(g => g.vid + '|' + g.cid === r.dataset.k)); r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter') go(); }; });
+  if (view === 'car' && car) {
+    const t = car.tries.find(x => x.moved) || car.last;
+    if (!isNaN(t.lat)) {
+      M.fit([t, ...track(car.vid, t.fin), edge(t.got), edge(t.asg), ...history(car.vid).map(h => h.first).filter(f => !isNaN(f.lat))].filter(Boolean));
+      if (isRouto) M.district(t, () => id === seq).then(n => { if (n && id === seq) $('dist').textContent = n; }).catch(() => { if (id === seq) $('dist').textContent = t.zone + ' (루토 구역 조회 실패)'; });
+    }
+  } else if (view === 'opt') { if (fit) M.fit(optMapped().map(optAt)); } else if (view === 'route' || view === 'load') { M.fit([...EDGES, ...RT.s]); } else if (fit) M.fit([...EDGES, ...located().map(g => g.first)]);
+}
+function openCar(g) { car = g; view = 'car'; render(); }
+function choose() { const c = $('camp').value; G = groups(all.filter(a => !c || a.cid === c)); const hv = handoffs().filter(h => !c || h.g.cid === c), H = hv.find(h => h.ok) || hv[0]; car = (H && G.find(g => g.vid === H.vid && g.cid === H.g.cid)) || [...G].sort((a, b) => b.moved - a.moved || b.tries.length - a.tries.length)[0] || null; render(true); }
+function load(rows, isDemo) {
+  const list = build(rows);
+  if (!list.length) { alert('업데이트 결과가 있는 행을 찾지 못했습니다. external_id, result, finished_at 컬럼과 값이 있는지 확인하세요.'); return; }
+  all = list; CH = buildChanges(rows); demo = isDemo;
+  carSpeed = all.some(a => a.vid.startsWith('1218-2-FiveModels1')) ? 300 : 90;
+  const cs = [...new Set(all.map(a => a.cid))];
+  $('camp').innerHTML = '<option value="">전체 캠페인</option>' + cs.map(c => `<option value="${esc(c)}">캠페인 ${esc(c)}</option>`).join('');
+  view = 'route'; choose();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { const was = view; view = b.dataset.v; render(was === 'car' || was === 'load' || was === 'opt' || view === 'opt'); });
+$('camp').onchange = choose;
+$('csvBtn').onclick = () => $('file').click();
+async function read(files) { const r = []; for (const f of files) for (const x of parseCSV(await f.text())) r.push(x); const o = r.filter(isOpt), u = r.filter(x => !isOpt(x)); if (u.length || !o.length) load(u, false); if (o.length && loadOpt(o, false)) { view = 'opt'; render(true); } }
+$('file').onchange = async e => { if (e.target.files.length) await read(e.target.files); e.target.value = ''; };
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) read(e.dataTransfer.files); });
+$('keyBtn').onclick = () => $('dlg').showModal();
+$('keyNo').onclick = () => $('dlg').close();
+function saveKeys(r, c) { try { r ? sessionStorage.setItem('routoKey', r) : sessionStorage.removeItem('routoKey'); c ? sessionStorage.setItem('cartoKey', c) : sessionStorage.removeItem('cartoKey'); location.reload(); } catch (e) { alert('이 브라우저에서 키를 보관할 수 없습니다.'); } }
+$('keyOk').onclick = () => { const r = $('keyIn').value.trim() || ROUTO_KEY, c = $('cartoIn').value.trim() || CARTO_KEY; if (r || c) saveKeys(r, c); else $('keyIn').focus(); };
+$('keyOff').onclick = () => saveKeys('', '');
+$('routeFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; let p = null;
+  try { p = readRoute(JSON.parse(await f.text())); } catch {}
+  if (!p || p.length < 2) { alert('파일에서 위도·경도 좌표를 찾지 못했습니다. 좌표계가 WGS84(위도·경도)인지 확인하세요.'); return; }
+  setRoute(p, '도로 경로: ' + f.name); RT.road = true; tMin = Math.min(tMin, Math.ceil(RT.total / SPEED * 60)); render(true);
+};
+setRoute(STRAIGHT, '직선 경로 (차량 route 모드와 같음)');
+const SQL = `-- 1218-2 시험의 12/18 오전 9시(KST) 이후 기록. 다른 시험은 LIKE 와 day 를 바꾼다
+-- 지나온 길을 그리려고 업데이트 결과가 없는 위치 기록도 가져온다
+SELECT record_type, external_id, model, campaign_id, current_version,
+       result, failure_reason, finished_at,
+       latitude, longitude, location_updated_at, updated_at,
+       assigned_edge_id, downloaded_edge_id, edge_id,
+       campaign_name, rollout_current_stage, last_change_action,
+       last_change_trigger, last_changed_at,
+       last_change_success_count, last_change_failure_count
+FROM (
+  SELECT *, row_number() OVER (
+           PARTITION BY record_type, external_id, campaign_id,
+                        finished_at, location_updated_at, last_changed_at
+           ORDER BY ingested_at) AS rn
+  FROM orbit_telemetry.vehicle_telemetry
+  WHERE year = '2026' AND month = '12' AND day = '18'
+    AND ((record_type IN ('vehicle_status', 'vehicle_event')
+          AND external_id LIKE '1218-2-FiveModels1-%')
+         OR record_type = 'campaign_change')
+)
+WHERE rn = 1`;
+const OPT_SQL = `-- 이번 달(KST) 경로 최적화 작업. peak_qpm 은 같은 1분에 보낸 요청 수
+WITH t AS (
+  SELECT *, substr(requested_at, 1, 16) AS minute
+  FROM orbit_telemetry.route_opt_summary
+  WHERE dt >= date_format(current_timestamp AT TIME ZONE 'Asia/Seoul', '%Y-%m-01')
+), q AS (
+  SELECT minute, count(DISTINCT request_id) AS peak_qpm FROM t GROUP BY minute
+)
+SELECT t.dt, region_code, vehicle_type, route_mode, operation_id, auth_scope,
+       execution_mode, payload_mb, sku_tier, shipment_count, q.peak_qpm,
+       duration_sec, distance_km, estimated_cost_usd,
+       distance_source, skipped_count, center_lat, center_lng
+FROM t JOIN q ON t.minute = q.minute
+ORDER BY t.requested_at DESC`;
+$('sqlBtn').onclick = async () => { const SQL_NOW = view === 'opt' ? OPT_SQL : SQL; try { await navigator.clipboard.writeText(SQL_NOW); $('sqlBtn').textContent = '복사했습니다'; setTimeout(() => $('sqlBtn').textContent = 'Athena 쿼리 복사', 1800); } catch (e) { prompt('아래 쿼리를 복사하세요', SQL_NOW); } };
+
+(async function start() {
+  let why = '루토 키 없음';
+  if (ROUTO_KEY) {
+    for (let i = 0; i < 25 && !window.routo?.maps?.Map; i++) await new Promise(r => setTimeout(r, 200));
+    try { if (!window.routo?.maps?.Map) throw 0; M = routoMap(); isRouto = true; } catch (e) { why = '루토 연결 실패, 키와 허용 주소를 확인하세요'; $('map').replaceChildren(); }
+  }
+  if (!M) M = leafletMap();
+  $('src').innerHTML = isRouto ? '<b>루토 지도</b>' : `<b>대체 지도</b> · ${why}`;
+  loadOpt(optSample(), true);
+  load(sample(), true);
+})();
+</script>
+</body>
+</html>

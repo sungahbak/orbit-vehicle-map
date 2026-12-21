@@ -1,0 +1,33 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": [
+        "arn:aws:s3:::orbit-telemetry-datalake-prod-0504/route-opt/requests/*",
+        "arn:aws:s3:::orbit-telemetry-datalake-prod-0504/route-opt/summary/*"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": [
+        "arn:aws:s3:::orbit-telemetry-datalake-prod-0504/route-opt/raw/*",
+        "arn:aws:s3:::orbit-telemetry-datalake-prod-0504/route-opt/summary/*"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::orbit-telemetry-datalake-prod-0504",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "route-opt/summary/*"
+          ]
+        }
+      }
+    }
+  ]
+}

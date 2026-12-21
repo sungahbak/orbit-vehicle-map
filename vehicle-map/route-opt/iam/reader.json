@@ -1,0 +1,60 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": [
+        "arn:aws:s3:::orbit-telemetry-datalake-prod-0504/route-opt/summary/*",
+        "arn:aws:s3:::orbit-telemetry-datalake-prod-0504/athena-results/*"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::orbit-telemetry-datalake-prod-0504/athena-results/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::orbit-telemetry-datalake-prod-0504",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "route-opt/summary/*",
+            "athena-results/*"
+          ]
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:GetBucketLocation",
+      "Resource": "arn:aws:s3:::orbit-telemetry-datalake-prod-0504"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "athena:StartQueryExecution",
+        "athena:GetQueryExecution",
+        "athena:GetQueryResults",
+        "athena:StopQueryExecution",
+        "athena:GetWorkGroup"
+      ],
+      "Resource": "arn:aws:athena:ap-northeast-2:*:workgroup/primary"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "glue:GetDatabase",
+        "glue:GetTable",
+        "glue:GetPartitions"
+      ],
+      "Resource": [
+        "arn:aws:glue:ap-northeast-2:*:catalog",
+        "arn:aws:glue:ap-northeast-2:*:database/orbit_telemetry",
+        "arn:aws:glue:ap-northeast-2:*:table/orbit_telemetry/route_opt_summary"
+      ]
+    }
+  ]
+}

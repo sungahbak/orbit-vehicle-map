@@ -1,0 +1,97 @@
+{
+  "useGeodesicDistances": true,
+  "geodesicMetersPerSecond": 7,
+  "model": {
+    "globalStartTime": "2026-12-21T00:00:00Z",
+    "globalEndTime": "2026-12-21T09:00:00Z",
+    "vehicles": [
+      {
+        "label": "차량 1",
+        "startLocation": {
+          "latitude": 37.4563,
+          "longitude": 126.7052
+        },
+        "endLocation": {
+          "latitude": 37.4563,
+          "longitude": 126.7052
+        },
+        "costPerKilometer": 1,
+        "costPerHour": 10
+      }
+    ],
+    "shipments": [
+      {
+        "label": "미추홀구청",
+        "deliveries": [
+          {
+            "arrivalLocation": {
+              "latitude": 37.4636,
+              "longitude": 126.6502
+            },
+            "duration": "180s"
+          }
+        ]
+      },
+      {
+        "label": "인하대",
+        "deliveries": [
+          {
+            "arrivalLocation": {
+              "latitude": 37.45,
+              "longitude": 126.6535
+            },
+            "duration": "180s"
+          }
+        ]
+      },
+      {
+        "label": "주안역",
+        "deliveries": [
+          {
+            "arrivalLocation": {
+              "latitude": 37.465,
+              "longitude": 126.6795
+            },
+            "duration": "180s"
+          }
+        ]
+      },
+      {
+        "label": "인천터미널",
+        "deliveries": [
+          {
+            "arrivalLocation": {
+              "latitude": 37.4426,
+              "longitude": 126.7016
+            },
+            "duration": "180s"
+          }
+        ]
+      },
+      {
+        "label": "문학경기장",
+        "deliveries": [
+          {
+            "arrivalLocation": {
+              "latitude": 37.435,
+              "longitude": 126.693
+            },
+            "duration": "180s"
+          }
+        ]
+      },
+      {
+        "label": "도화역",
+        "deliveries": [
+          {
+            "arrivalLocation": {
+              "latitude": 37.4662,
+              "longitude": 126.6686
+            },
+            "duration": "180s"
+          }
+        ]
+      }
+    ]
+  }
+}
